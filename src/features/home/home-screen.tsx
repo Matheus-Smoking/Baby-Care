@@ -182,22 +182,37 @@ function Actions({
   );
 }
 
+function daySegments({
+  today,
+  now,
+  timeZone,
+  events,
+  sleepTimer,
+  planned,
+}: Pick<
+  HomeScreenProps,
+  'today' | 'now' | 'timeZone' | 'events' | 'sleepTimer' | 'planned'
+>): RingSegment[] {
+  const day = dayInterval(today, timeZone);
+  const recorded = asleepWithin(day, events, sleepTimer, now);
+  // A noite estimada vai até o fim do dia no desenho.
+  const estimated = planned
+    .map(({ kind, startAt, endAt }) => ({ startAt, endAt: kind === 'night' ? day.endAt : endAt }))
+    .filter(({ startAt }) => startAt > now && startAt < day.endAt);
+  const draw = (kind: RingSegment['kind']) => (part: Interval) => ({
+    ...toDayMinutes(part, day, timeZone),
+    tone: 'sleep' as const,
+    kind,
+  });
+  return [...recorded.map(draw('record')), ...estimated.map(draw('estimate'))];
+}
+
 function Today({ today, now, timeZone, events, sleepTimer, planned }: HomeScreenProps) {
   const totals = dayTotals(today, timeZone, events, sleepTimer, now);
-  const segments = useMemo(() => {
-    const day = dayInterval(today, timeZone);
-    const recorded = asleepWithin(day, events, sleepTimer, now);
-    // A noite estimada vai até o fim do dia no desenho.
-    const estimated = planned
-      .map(({ kind, startAt, endAt }) => ({ startAt, endAt: kind === 'night' ? day.endAt : endAt }))
-      .filter(({ startAt }) => startAt > now && startAt < day.endAt);
-    const draw = (kind: RingSegment['kind']) => (part: Interval) => ({
-      ...toDayMinutes(part, day, timeZone),
-      tone: 'sleep' as const,
-      kind,
-    });
-    return [...recorded.map(draw('record')), ...estimated.map(draw('estimate'))];
-  }, [today, now, timeZone, events, sleepTimer, planned]);
+  const segments = useMemo(
+    () => daySegments({ today, now, timeZone, events, sleepTimer, planned }),
+    [today, now, timeZone, events, sleepTimer, planned],
+  );
   const awake = awakeSince(events);
   const feeds = totals.nursings + totals.bottles;
 
