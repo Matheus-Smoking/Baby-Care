@@ -285,6 +285,48 @@ describe('validação da criança', () => {
     { cpf: '000' },
   ])('recusa %j', (extra) => assertFails(create(extra)));
 
+  const settings = { awake: null, adjust: 0, naps: null, night: null };
+  const custom = {
+    awake: { min: 90, max: 150 },
+    adjust: -30,
+    naps: 3,
+    night: { start: 1140, end: 420 },
+  };
+  test.each([null, settings, custom])('aceita ajustes de sono %j', async (sleepSettings) => {
+    await assertSucceeds(create({ sleepSettings }));
+    await assertSucceeds(
+      updateDoc(doc(as('caio'), 'families/f/children/c'), {
+        sleepSettings,
+        updatedBy: 'caio',
+        updatedAt: now(),
+      }),
+    );
+  });
+  test.each([
+    'texto',
+    {},
+    { ...settings, extra: 1 },
+    { ...settings, adjust: 31 },
+    { ...settings, naps: 7 },
+    { ...settings, naps: 1.5 },
+    { ...settings, awake: { min: 90, max: 90 } },
+    { ...settings, awake: { min: 5, max: 90 } },
+    { ...settings, awake: { min: 90, max: 721 } },
+    { ...settings, awake: { min: 90, max: 100, nota: 'x' } },
+    { ...settings, night: { start: 600, end: 420 } },
+    { ...settings, night: { start: 1140 } },
+  ])('recusa ajustes de sono %j', (sleepSettings) => assertFails(create({ sleepSettings })));
+  test('quem só acompanha e quem é de fora não mudam os ajustes de sono', async () => {
+    for (const uid of ['vera', 'estranho'])
+      await assertFails(
+        updateDoc(doc(as(uid), 'families/f/children/c'), {
+          sleepSettings: settings,
+          updatedBy: uid,
+          updatedAt: now(),
+        }),
+      );
+  });
+
   test('autoria original é imutável', async () => {
     const ref = doc(as('caio'), 'families/f/children/c');
     const base = { updatedBy: 'caio', updatedAt: now() };

@@ -17,6 +17,7 @@ import {
 import { z } from 'zod';
 import { childDetailsSchema, type Child, type ChildDetails } from '@/domain/family/child';
 import { cleanMemberName, familySchema, roleLabels, type Family } from '@/domain/family/family';
+import { sleepSettingsSchema, type SleepSettings } from '@/domain/sleep/settings';
 import { database, write } from './database';
 import { guarded, type Fail, type Next } from './observe';
 
@@ -93,6 +94,11 @@ export const observeChildren = (familyId: string, next: Next<Child[] | null>, fa
           : snapshot.docs.map((d) => ({
               id: d.id,
               ...childDetailsSchema.parse(d.data()),
+              // Ajuste ilegível não pode impedir de abrir a criança: volta ao automático.
+              sleepSettings: sleepSettingsSchema
+                .nullable()
+                .catch(null)
+                .parse(d.get('sleepSettings')),
               deleting: 'deletingAt' in d.data(),
             })),
       next,
@@ -182,6 +188,20 @@ export const updateChild = (
   write(
     updateDoc(childRef(familyId, childId), {
       ...details,
+      updatedBy: uid,
+      updatedAt: serverTimestamp(),
+    }),
+  );
+
+export const updateSleepSettings = (
+  uid: string,
+  familyId: string,
+  childId: string,
+  sleepSettings: SleepSettings | null,
+) =>
+  write(
+    updateDoc(childRef(familyId, childId), {
+      sleepSettings,
       updatedBy: uid,
       updatedAt: serverTimestamp(),
     }),

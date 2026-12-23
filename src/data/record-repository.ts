@@ -93,6 +93,72 @@ export const observeEvents = (place: Place, since: number, next: Next<EventList>
     fail,
   );
 
+/** Teto do histórico: 14 dias com folga. */
+const MAX_HISTORY = 900;
+const historyMark = (childId: string) => `baby-care:historico:${childId}`;
+
+/**
+ * Registros de `since` até `until`, exclusive. Mudam pouco: o servidor é lido uma vez por dia e
+ * aparelho, e depois basta a cópia local, que já traz o que for editado aqui.
+ */
+export function observeHistory(
+  { familyId, childId }: Place,
+  since: number,
+  until: number,
+  next: Next<EventList>,
+  fail: Fail,
+) {
+  const source = query(
+    eventsRef({ familyId, childId }),
+    where('startAt', '>=', Timestamp.fromMillis(since)),
+    where('startAt', '<', Timestamp.fromMillis(until)),
+    orderBy('startAt', 'desc'),
+    limit(MAX_HISTORY),
+  );
+  const [day, count] = (localStorage.getItem(historyMark(childId)) ?? '').split(':');
+  let stop: () => void = () => undefined;
+  let stopped = false;
+  const fromServer = () => {
+    stop = onSnapshot(
+      source,
+      { includeMetadataChanges: true },
+      guarded(
+        (snapshot: QuerySnapshot) => {
+          if (!snapshot.metadata.fromCache)
+            localStorage.setItem(historyMark(childId), `${since}:${snapshot.size}`);
+          return toEventList(snapshot);
+        },
+        next,
+        fail,
+      ),
+      fail,
+    );
+  };
+  if (day !== String(since)) fromServer();
+  else {
+    let checked = false;
+    stop = onSnapshot(
+      source,
+      { source: 'cache' },
+      (snapshot) => {
+        // A cópia pode ter sido descartada: com menos registros que na última leitura, busca de novo.
+        if (!checked && snapshot.size < Number(count)) {
+          stop();
+          if (!stopped) fromServer();
+          return;
+        }
+        checked = true;
+        guarded(toEventList, next, fail)(snapshot);
+      },
+      fail,
+    );
+  }
+  return () => {
+    stopped = true;
+    stop();
+  };
+}
+
 export type TimerKind = 'sleep' | 'nursing';
 /** Cronômetro ligado que não dá para interpretar: a única saída é descartá-lo. */
 export interface BrokenTimer {

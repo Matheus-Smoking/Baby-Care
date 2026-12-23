@@ -1,4 +1,4 @@
-import { ChevronRight, Database, Users } from 'lucide-react';
+import { ChevronRight, Database, Moon, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/ui/button';
@@ -42,6 +42,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
       </Card>
       <nav aria-label="Mais ajustes" className="flex flex-col gap-2">
         {[
+          { to: '/ajustes/sono', label: 'Ajustes de sono', Icon: Moon },
           { to: '/ajustes/familia', label: 'Família e convites', Icon: Users },
           { to: '/ajustes/dados', label: 'Backup e exclusão de dados', Icon: Database },
         ].map(({ to, label, Icon }) => (

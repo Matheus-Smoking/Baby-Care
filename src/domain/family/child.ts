@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { SleepSettings } from '../sleep/settings';
 import { daysBetween, isCivilDate, type CivilDate } from '../time/civil-date';
 
 export const NAME_MAX = 40;
@@ -19,6 +20,8 @@ export const childDetailsSchema = z.object({
 export type ChildDetails = z.infer<typeof childDetailsSchema>;
 export interface Child extends ChildDetails {
   id: string;
+  /** `null`: tudo automático. */
+  sleepSettings: SleepSettings | null;
   /** Exclusão começou e ainda não terminou. */
   deleting: boolean;
 }

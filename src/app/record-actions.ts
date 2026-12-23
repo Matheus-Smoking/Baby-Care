@@ -20,6 +20,7 @@ import type {
   SleepTimer,
 } from '@/domain/events/event';
 import { nurseOn, pauseNursing } from '@/domain/feeding/nursing';
+import type { NightPeriod } from '@/domain/sleep/settings';
 import { openWaking, suggestKind } from '@/domain/sleep/sleep';
 import { addDays, civilDateAt } from '@/domain/time/civil-date';
 import type { Save } from './use-save';
@@ -30,7 +31,7 @@ const MOVED = 'Não deu para desfazer: outro cronômetro já começou. O registr
 const TAKEN = 'Outra pessoa da família já tinha iniciado. Mostrando o cronômetro dela.';
 
 /** Tudo o que se faz com registros, com aviso e desfazer. Reúne domínio, dados e mensagens. */
-export function recordActions(scope: RecordScope, save: Save) {
+export function recordActions(scope: RecordScope, save: Save, night: NightPeriod) {
   const { timeZone } = scope;
 
   const saved = (record: BabyRecord) =>
@@ -55,7 +56,7 @@ export function recordActions(scope: RecordScope, save: Save) {
 
     startSleep() {
       const now = Date.now();
-      const kind = suggestKind(now, timeZone);
+      const kind = suggestKind(now, timeZone, night);
       save(startTimer(scope, 'sleep', now, { kind, kindSource: 'auto', wakings: {} }), {
         message: 'Sono iniciado',
         refused: TAKEN,

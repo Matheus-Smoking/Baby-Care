@@ -37,12 +37,12 @@ export async function signIn(page: Page, email: string, isNew = true) {
   await expect.poll(() => popup.isClosed(), { timeout: 10_000 }).toBe(true);
 }
 
-export async function register(page: Page, email = newEmail()) {
+export async function register(page: Page, email = newEmail(), birthDate = day(-45)) {
   await allow(email);
   await page.goto('');
   await signIn(page, email);
   await page.getByLabel('Nome ou apelido').fill('Bebê Exemplo');
-  await page.getByLabel('Data de nascimento').fill(day(-45));
+  await page.getByLabel('Data de nascimento').fill(birthDate);
   await page.getByText('Sou responsável pela criança').click();
   await page.getByRole('button', { name: 'Começar' }).click();
   await expect(page.getByRole('heading', { name: 'Bebê Exemplo' })).toBeVisible();
@@ -118,6 +118,52 @@ export async function adminPatchFamily(page: Page, fields: Fields) {
     method: 'PATCH',
     headers: admin,
     body: JSON.stringify({ fields }),
+  });
+  expect(response.ok).toBe(true);
+}
+
+/** Grava sonos já encerrados sem passar pelas regras, como se tivessem sido registrados antes. */
+export async function seedSleeps(
+  page: Page,
+  sleeps: { startAt: number; endAt: number; kind: 'nap' | 'night' }[],
+) {
+  const uid = await page.evaluate(() => localStorage.getItem('baby-care:cache-owner'));
+  const user = (await adminGet(`users/${uid}`))?.fields;
+  const parent = `families/${user?.activeFamilyId?.stringValue}/children/${user?.activeChildId?.stringValue}`;
+  const root = FIRESTORE.slice(FIRESTORE.indexOf('projects/'));
+  const time = (at: number) => ({ timestampValue: new Date(at).toISOString() });
+  const text = (value: string | null) => ({ stringValue: value });
+  const response = await fetch(`${FIRESTORE}:commit`, {
+    method: 'POST',
+    headers: admin,
+    body: JSON.stringify({
+      writes: sleeps.map(({ startAt, endAt, kind }, i) => ({
+        update: {
+          name: `${root}/${parent}/events/${String(i).padStart(20, 'h')}`,
+          fields: {
+            type: text('sleep'),
+            startAt: time(startAt),
+            endAt: time(endAt),
+            timeZone: text('America/Sao_Paulo'),
+            note: { nullValue: null },
+            data: {
+              mapValue: {
+                fields: {
+                  kind: text(kind),
+                  kindSource: text('auto'),
+                  wakings: { mapValue: { fields: {} } },
+                },
+              },
+            },
+            createdBy: text(uid),
+            createdAt: time(startAt),
+            updatedBy: text(uid),
+            updatedAt: time(startAt),
+            schemaVersion: { integerValue: '1' },
+          },
+        },
+      })),
+    }),
   });
   expect(response.ok).toBe(true);
 }

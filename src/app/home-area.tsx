@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
 import {
   observeEvents,
+  observeHistory,
   observeTimers,
   type EventList,
   type RecordScope,
@@ -15,6 +16,8 @@ import {
   sideTotals,
   suggestedSide,
 } from '@/domain/feeding/nursing';
+import { HISTORY_DAYS, type PlannedSleep } from '@/domain/sleep/prediction';
+import { nightOf, type NightPeriod } from '@/domain/sleep/settings';
 import { finishSleep, isUnusuallyLong, runningSleep } from '@/domain/sleep/sleep';
 import { addDays, type CivilDate } from '@/domain/time/civil-date';
 import { startOfDay } from '@/domain/time/clock';
@@ -24,6 +27,7 @@ import { NursingCard } from '@/features/feeding/nursing-card';
 import { NursingForm } from '@/features/feeding/nursing-form';
 import { StartNursing } from '@/features/feeding/start-nursing';
 import { HomeScreen } from '@/features/home/home-screen';
+import { NextSleepCard } from '@/features/sleep/next-sleep-card';
 import { SleepCard } from '@/features/sleep/sleep-card';
 import { SleepForm, SleepTimerForm } from '@/features/sleep/sleep-form';
 import { Button } from '@/ui/button';
@@ -33,11 +37,14 @@ import { NotFound } from './error-pages';
 import { recordActions, type RecordActions } from './record-actions';
 import { setNightMode } from './theme';
 import { useFirst } from './use-first';
+import { useForecast } from './use-forecast';
 import { useMinute } from './use-now';
 import { useObserved, type Observed, type Subscribe } from './use-observed';
 import { useSave } from './use-save';
 
 export interface Records {
+  /** Dias anteriores a `events`, para a previsão e as médias de sono. */
+  history: Observed<EventList>;
   events: Observed<EventList>;
   timers: Observed<Timers>;
 }
@@ -57,13 +64,21 @@ export function useRecords(
       [familyId, childId, since],
     ),
   );
+  // Dois dias além do necessário: o primeiro sono do período começa na véspera.
+  const oldest = startOfDay(addDays(today, -HISTORY_DAYS - 2), timeZone);
+  const history = useObserved(
+    useCallback<Subscribe<EventList>>(
+      (next, fail) => observeHistory({ familyId, childId }, oldest, since, next, fail),
+      [familyId, childId, oldest, since],
+    ),
+  );
   const timers = useObserved(
     useCallback<Subscribe<Timers>>(
       (next, fail) => observeTimers({ familyId, childId }, next, fail),
       [familyId, childId],
     ),
   );
-  return { events, timers };
+  return { history, events, timers };
 }
 
 /** Fecha o painel voltando na história; aberto direto pelo endereço, vai ao início. */
@@ -74,6 +89,8 @@ function useClose() {
     void (idx ? navigate(-1) : navigate('/', { replace: true }));
   }, [navigate]);
 }
+
+const NONE: PlannedSleep[] = [];
 
 interface HomeAreaProps {
   scope: RecordScope;
@@ -91,16 +108,18 @@ export function HomeArea(props: HomeAreaProps) {
   const now = useMinute();
   const save = useSave();
   const navigate = useNavigate();
+  const night = nightOf(child.sleepSettings);
+  const { state: next } = useForecast(records, child, today, timeZone);
   const actions = useMemo(
-    () => recordActions({ uid, familyId, childId, timeZone }, save),
-    [uid, familyId, childId, timeZone, save],
+    () => recordActions({ uid, familyId, childId, timeZone }, save, night),
+    [uid, familyId, childId, timeZone, save, night],
   );
   const { events, timers } = records;
-  const night = timers.status === 'ready' && timers.value.sleep?.data.kind === 'night';
+  const sleepingAtNight = timers.status === 'ready' && timers.value.sleep?.data.kind === 'night';
   useEffect(() => {
-    setNightMode(night);
+    setNightMode(sleepingAtNight);
     return () => setNightMode(false);
-  }, [night]);
+  }, [sleepingAtNight]);
 
   if (events.status === 'error' || timers.status === 'error') {
     return (
@@ -124,7 +143,7 @@ export function HomeArea(props: HomeAreaProps) {
 
   const wakeUp = () => {
     if (!sleep) return;
-    const result = finishSleep(sleep, Date.now(), timeZone);
+    const result = finishSleep(sleep, Date.now(), timeZone, night);
     if (!result) actions.discard('sleep', sleep);
     else if (isUnusuallyLong(result, result.data.kind)) open('/encerrar/sono')();
     else actions.finishSleep(sleep, { type: 'sleep', note: null, ...result });
@@ -183,6 +202,7 @@ export function HomeArea(props: HomeAreaProps) {
 
   const sheets: SheetProps = {
     actions,
+    night,
     events: list,
     timers: timers.value,
     timeZone,
@@ -202,6 +222,12 @@ export function HomeArea(props: HomeAreaProps) {
         sleepTimer={sleep}
         nursingTimer={nursing}
         running={running}
+        nextSleep={<NextSleepCard state={next} timeZone={timeZone} />}
+        planned={
+          next.status === 'ready' && next.forecast.kind === 'estimate' && !next.forecast.late
+            ? next.forecast.plan.sleeps
+            : NONE
+        }
         authorOf={authorOf}
         actions={
           editable
@@ -229,6 +255,7 @@ export function HomeArea(props: HomeAreaProps) {
 }
 
 interface SheetProps {
+  night: NightPeriod;
   actions: RecordActions;
   events: readonly BabyEvent[];
   timers: Timers;
@@ -249,7 +276,7 @@ function sleepsOf(events: readonly BabyEvent[], { sleep }: Timers): BabyEvent<'s
   ];
 }
 
-function NewRecord({ actions, events, timers, timeZone, birthAt }: SheetProps) {
+function NewRecord({ actions, night, events, timers, timeZone, birthAt }: SheetProps) {
   const { form } = useParams();
   const navigate = useNavigate();
   const onClose = useClose();
@@ -259,7 +286,14 @@ function NewRecord({ actions, events, timers, timeZone, birthAt }: SheetProps) {
   const common = { initial: null, timeZone, birthAt, onSave: actions.add, onClose };
   switch (form) {
     case 'sono':
-      return <SleepForm {...common} title="Registrar sono" others={sleepsOf(events, timers)} />;
+      return (
+        <SleepForm
+          {...common}
+          night={night}
+          title="Registrar sono"
+          others={sleepsOf(events, timers)}
+        />
+      );
     case 'peito':
       return (
         <StartNursing
@@ -285,7 +319,7 @@ function NewRecord({ actions, events, timers, timeZone, birthAt }: SheetProps) {
   }
 }
 
-function EditRecord({ actions, events, timers, timeZone, birthAt }: SheetProps) {
+function EditRecord({ actions, night, events, timers, timeZone, birthAt }: SheetProps) {
   const { id } = useParams();
   const onClose = useClose();
   const event = useFirst(() => events.find((e) => e.id === id));
@@ -313,6 +347,7 @@ function EditRecord({ actions, events, timers, timeZone, birthAt }: SheetProps) 
       return (
         <SleepForm
           {...common}
+          night={night}
           title="Editar sono"
           initial={event}
           id={event.id}
@@ -348,13 +383,13 @@ function AdjustSleep({ actions, timers, timeZone, birthAt }: SheetProps) {
 
 const REVIEW = 'O cronômetro ficou ligado por bastante tempo. Confira os horários antes de salvar.';
 
-function ReviewTimer({ actions, events, timers, timeZone, birthAt }: SheetProps) {
+function ReviewTimer({ actions, night, events, timers, timeZone, birthAt }: SheetProps) {
   const { kind } = useParams();
   const onClose = useClose();
   const { sleep, nursing } = timers;
   const first = useFirst(() =>
     kind === 'sono' && sleep
-      ? { timer: sleep, result: finishSleep(sleep, Date.now(), timeZone) }
+      ? { timer: sleep, result: finishSleep(sleep, Date.now(), timeZone, night) }
       : null,
   );
   const firstNursing = useFirst(() =>
@@ -368,6 +403,7 @@ function ReviewTimer({ actions, events, timers, timeZone, birthAt }: SheetProps)
     return (
       <SleepForm
         {...common}
+        night={night}
         title="Conferir sono"
         initial={{ type: 'sleep', note: null, ...result }}
         id={timer.eventId}

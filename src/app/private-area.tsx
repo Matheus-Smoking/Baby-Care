@@ -40,6 +40,7 @@ import { FamilyPage } from './family-page';
 import { HomeArea, useRecords } from './home-area';
 import { Shell } from './layout';
 import { accountSteps, leave, startOver } from './leave';
+import { SleepPage, SleepSettingsPage } from './sleep-page';
 import { ThemePicker } from './theme-picker';
 import { deviceTimeZone, useMinute, useToday } from './use-now';
 import { useObserved, type Subscribe } from './use-observed';
@@ -403,6 +404,23 @@ function FamilyArea({ user, profile }: { user: AuthUser; profile: Profile }) {
         <Route
           path="bebe/novo"
           element={editable ? newChild(false) : <Navigate to="/bebe" replace />}
+        />
+        <Route
+          path="sono"
+          element={child ? <SleepPage {...{ child, today, timeZone, records }} /> : noChild}
+        />
+        <Route
+          path="ajustes/sono"
+          element={
+            child ? (
+              <SleepSettingsPage
+                scope={{ uid, familyId: activeFamilyId }}
+                {...{ child, today, editable }}
+              />
+            ) : (
+              noChild
+            )
+          }
         />
         <Route
           path="ajustes/familia"

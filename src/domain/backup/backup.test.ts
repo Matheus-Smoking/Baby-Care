@@ -10,6 +10,7 @@ const NOW = Date.UTC(2026, 5, 10, 15);
 const TZ = 'America/Sao_Paulo';
 const id = (n: number) => String(n).padStart(20, 'x');
 const details = { name: 'Bebê', birthDate: '2026-05-01', dueDate: null, sexForCurves: null };
+const SETTINGS = { awake: null, adjust: 15, naps: 3, night: null };
 const PHOTO = 'data:image/jpeg;base64,AAAA';
 
 const bottle = (n: number, extra: Partial<BabyEvent<'bottle'>> = {}): BabyEvent => ({
@@ -36,7 +37,7 @@ const sleep: BabyEvent = {
 };
 const source = (events: BabyEvent[], extra: Partial<ExportSource> = {}): ExportSource => ({
   timeZone: TZ,
-  children: [{ id: id(900), details, photo: PHOTO, events }],
+  children: [{ id: id(900), details, sleepSettings: SETTINGS, photo: PHOTO, events }],
   authorOf: () => 'Ana',
   ...extra,
 });
@@ -70,6 +71,7 @@ describe('backup', () => {
             {
               id: id(900),
               details,
+              sleepSettings: SETTINGS,
               photo: PHOTO,
               events: events.map((event) => {
                 const { createdBy, ...rest } = event;

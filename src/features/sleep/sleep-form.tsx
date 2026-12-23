@@ -9,6 +9,7 @@ import {
   type SleepKind,
   type TimeErrors,
 } from '@/domain/events/event';
+import type { NightPeriod } from '@/domain/sleep/settings';
 import { classifySleep, findOverlap, isUnusuallyLong } from '@/domain/sleep/sleep';
 import { formatDuration, formatTime, resolveLocal, toLocal } from '@/domain/time/clock';
 import { Button, IconButton } from '@/ui/button';
@@ -28,6 +29,8 @@ export interface SleepFormProps {
   title: string;
   notice?: string;
   others: readonly BabyEvent<'sleep'>[];
+  /** Período usado para sugerir soneca ou noite. */
+  night: NightPeriod;
   timeZone: string;
   birthAt: number;
   onSave: (record: RecordOf<'sleep'>) => void;
@@ -48,6 +51,7 @@ export function SleepForm({
   title,
   notice,
   others,
+  night,
   timeZone,
   birthAt,
   onSave,
@@ -75,7 +79,7 @@ export function SleepForm({
   const startAt = resolveLocal(start, initial?.startAt ?? null, timeZone);
   const endAt = resolveLocal(end, initial?.endAt ?? null, timeZone);
   const valid = startAt !== null && endAt !== null && endAt > startAt;
-  const automatic = valid ? classifySleep({ startAt, endAt }, timeZone) : 'nap';
+  const automatic = valid ? classifySleep({ startAt, endAt }, timeZone, night) : 'nap';
   const kind = chosen ?? automatic;
 
   const dirty =

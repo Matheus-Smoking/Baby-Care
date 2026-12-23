@@ -14,13 +14,14 @@ import {
 import type { NursingTimer, SleepTimer } from '@/domain/events/event';
 import { ageOn, correctedAgeOn, formatAge } from '@/domain/family/age';
 import type { Child } from '@/domain/family/child';
-import { AWAKE_RANGE_SOURCE, awakeRange } from '@/domain/sleep/awake-range';
+import type { PlannedSleep } from '@/domain/sleep/prediction';
+import { nightOf } from '@/domain/sleep/settings';
 import { suggestKind } from '@/domain/sleep/sleep';
 import { addDays, daysBetween, type CivilDate } from '@/domain/time/civil-date';
-import { formatDuration, formatTime } from '@/domain/time/clock';
+import { formatDuration, formatTime, type Interval } from '@/domain/time/clock';
 import { Button } from '@/ui/button';
 import { Card, StatTile } from '@/ui/card';
-import { DayRing } from '@/ui/day-ring';
+import { DayRing, type RingSegment } from '@/ui/day-ring';
 import { EmptyState } from '@/ui/states';
 import { TimelineItem } from '@/ui/timeline-item';
 import { Timer } from '@/ui/timer';
@@ -48,6 +49,9 @@ interface HomeScreenProps {
   nursingTimer: NursingTimer | null;
   /** Cronômetros em andamento, montados por quem conhece cada módulo. */
   running: ReactNode;
+  nextSleep: ReactNode;
+  /** Sonos estimados para o resto do dia, só para o desenho. */
+  planned: readonly PlannedSleep[];
   /** Quem registrou, quando há mais de uma pessoa na família. */
   authorOf: ((uid: string) => string) | null;
   /** `null` para quem só acompanha. */
@@ -62,7 +66,18 @@ const looks: Record<EventType, { Icon: typeof Moon; tone: Tone }> = {
 };
 
 export function HomeScreen(props: HomeScreenProps) {
-  const { child, today, timeZone, avatar, events, unreadable, running, actions, authorOf } = props;
+  const {
+    child,
+    today,
+    timeZone,
+    avatar,
+    events,
+    unreadable,
+    running,
+    nextSleep,
+    actions,
+    authorOf,
+  } = props;
   const corrected = correctedAgeOn(child, today);
   // O relógio do aparelho pode estar errado e apontar para antes do nascimento.
   const born = daysBetween(child.birthDate, today) >= 0;
@@ -90,6 +105,7 @@ export function HomeScreen(props: HomeScreenProps) {
 
       {running}
       {actions && <Actions {...props} actions={actions} />}
+      {nextSleep}
       <Today {...props} />
 
       {unreadable > 0 && (
@@ -117,6 +133,7 @@ export function HomeScreen(props: HomeScreenProps) {
 
 function Actions({
   actions,
+  child,
   now,
   timeZone,
   sleepTimer,
@@ -126,7 +143,7 @@ function Actions({
     {
       label: sleepTimer
         ? 'Dormindo'
-        : suggestKind(now, timeZone) === 'night'
+        : suggestKind(now, timeZone, nightOf(child.sleepSettings)) === 'night'
           ? 'Dormir à noite'
           : 'Dormiu',
       onClick: actions.onSleep,
@@ -165,16 +182,22 @@ function Actions({
   );
 }
 
-function Today({ child, today, now, timeZone, events, sleepTimer }: HomeScreenProps) {
+function Today({ today, now, timeZone, events, sleepTimer, planned }: HomeScreenProps) {
   const totals = dayTotals(today, timeZone, events, sleepTimer, now);
   const segments = useMemo(() => {
     const day = dayInterval(today, timeZone);
-    return asleepWithin(day, events, sleepTimer, now).map((part) => ({
+    const recorded = asleepWithin(day, events, sleepTimer, now);
+    // A noite estimada vai até o fim do dia no desenho.
+    const estimated = planned
+      .map(({ kind, startAt, endAt }) => ({ startAt, endAt: kind === 'night' ? day.endAt : endAt }))
+      .filter(({ startAt }) => startAt > now && startAt < day.endAt);
+    const draw = (kind: RingSegment['kind']) => (part: Interval) => ({
       ...toDayMinutes(part, day, timeZone),
       tone: 'sleep' as const,
-      kind: 'record' as const,
-    }));
-  }, [today, now, timeZone, events, sleepTimer]);
+      kind,
+    });
+    return [...recorded.map(draw('record')), ...estimated.map(draw('estimate'))];
+  }, [today, now, timeZone, events, sleepTimer, planned]);
   const awake = awakeSince(events);
   const feeds = totals.nursings + totals.bottles;
 
@@ -204,7 +227,6 @@ function Today({ child, today, now, timeZone, events, sleepTimer }: HomeScreenPr
             </>
           )}
         </DayRing>
-        {!sleepTimer && <AwakeHint child={child} today={today} />}
       </Card>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatTile
@@ -238,30 +260,6 @@ function Today({ child, today, now, timeZone, events, sleepTimer }: HomeScreenPr
       </div>
       <FeedEstimate events={events} now={now} timeZone={timeZone} />
     </section>
-  );
-}
-
-function AwakeHint({ child, today }: { child: Child; today: CivilDate }) {
-  if (daysBetween(child.birthDate, today) < 0) return null;
-  const corrected = correctedAgeOn(child, today);
-  if (corrected.kind === 'before-due-date') return null;
-  const age = corrected.kind === 'corrected' ? corrected.age : ageOn(child.birthDate, today);
-  const range = awakeRange(age.months);
-  if (!range) return null;
-  return (
-    <p className="mt-4 text-center text-sm text-muted">
-      Nesta idade, é comum ficar acordado de {formatDuration(range.min)} a{' '}
-      {formatDuration(range.max)} entre os sonos. É uma referência, não uma meta: observe os sinais
-      de sono. Fonte:{' '}
-      <a
-        href={AWAKE_RANGE_SOURCE.url}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex min-h-12 min-w-12 items-center underline underline-offset-4"
-      >
-        {AWAKE_RANGE_SOURCE.name}
-      </a>
-    </p>
   );
 }
 

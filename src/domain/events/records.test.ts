@@ -219,7 +219,8 @@ group('sono', () => {
     expect(awakeRange(1)?.min).toBe(HOUR);
     expect(awakeRange(4)?.min).toBe(75 * MINUTE);
     expect(awakeRange(14)?.max).toBe(6 * HOUR);
-    expect(awakeRange(15)).toBeNull();
+    expect(awakeRange(15)?.min).toBe(4 * HOUR);
+    expect(awakeRange(24)).toBeNull();
   });
 });
 

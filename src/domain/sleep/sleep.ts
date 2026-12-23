@@ -1,30 +1,37 @@
 import type { SleepData, SleepKind, SleepTimer } from '../events/event';
 import { addDays, civilDateAt } from '../time/civil-date';
 import { fromLocal, HOUR, minuteOfDay, overlap, type Interval } from '../time/clock';
+import { clockOf, DEFAULT_NIGHT, type NightPeriod } from './settings';
 
 // Heurísticas próprias para separar soneca de noite; a pessoa sempre pode corrigir.
-const NIGHT_START = 19;
-const NIGHT_END = 7;
 const LONG_ENOUGH = 2 * HOUR;
 
-/** Sugestão ao iniciar, só pelo relógio: das 19h às 5h. */
-export function suggestKind(startAt: number, timeZone: string): SleepKind {
-  const hour = minuteOfDay(startAt, timeZone) / 60;
-  return hour >= NIGHT_START || hour < 5 ? 'night' : 'nap';
+/** Sugestão ao iniciar, só pelo relógio: do começo da noite até 2 h antes do fim. */
+export function suggestKind(
+  startAt: number,
+  timeZone: string,
+  night: NightPeriod = DEFAULT_NIGHT,
+): SleepKind {
+  const minute = minuteOfDay(startAt, timeZone);
+  return minute >= night.start || minute < night.end - 120 ? 'night' : 'nap';
 }
 
 /**
- * Noite: a maior parte entre 19h e 7h, e além disso com 2 h ou mais, ou iniciado das 22h às 6h.
+ * Noite: a maior parte no período noturno (padrão: 19h às 7h), e além disso com 2 h ou mais, ou iniciado das 22h às 6h.
  * Assim a soneca do começo da noite continua soneca.
  */
-export function classifySleep(sleep: Interval, timeZone: string): SleepKind {
+export function classifySleep(
+  sleep: Interval,
+  timeZone: string,
+  night: NightPeriod = DEFAULT_NIGHT,
+): SleepKind {
   const length = sleep.endAt - sleep.startAt;
   let atNight = 0;
   let date = addDays(civilDateAt(sleep.startAt, timeZone), -1);
   const last = civilDateAt(sleep.endAt, timeZone);
   for (; date <= last; date = addDays(date, 1)) {
-    const startAt = fromLocal(`${date}T${NIGHT_START}:00`, timeZone);
-    const endAt = fromLocal(`${addDays(date, 1)}T0${NIGHT_END}:00`, timeZone);
+    const startAt = fromLocal(`${date}T${clockOf(night.start)}`, timeZone);
+    const endAt = fromLocal(`${addDays(date, 1)}T${clockOf(night.end)}`, timeZone);
     if (startAt !== null && endAt !== null) atNight += overlap(sleep, { startAt, endAt });
   }
   if (atNight * 2 <= length) return 'nap';
@@ -78,6 +85,7 @@ export function finishSleep(
   timer: SleepTimer,
   now: number,
   timeZone: string,
+  night: NightPeriod = DEFAULT_NIGHT,
 ): (Interval & { data: SleepData }) | null {
   const open = openWaking(timer);
   const endAt = open ? open[1].startAt : now;
@@ -92,7 +100,7 @@ export function finishSleep(
   return {
     ...span,
     data: {
-      kind: kindSource === 'user' ? kind : classifySleep(span, timeZone),
+      kind: kindSource === 'user' ? kind : classifySleep(span, timeZone, night),
       kindSource,
       wakings,
     },

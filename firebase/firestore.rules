@@ -248,11 +248,28 @@ service cloud.firestore {
       }
 
       match /children/{childId} {
+        // Limites iguais aos de src/domain/sleep/settings.ts, em minutos.
+        function validSleepSettings(s) {
+          return s == null || (s is map
+            && s.keys().hasOnly(['awake', 'adjust', 'naps', 'night'])
+            && s.keys().hasAll(['awake', 'adjust', 'naps', 'night'])
+            && (s.awake == null || (s.awake is map
+              && s.awake.keys().hasOnly(['min', 'max'])
+              && s.awake.min is int && s.awake.max is int
+              && s.awake.min >= 15 && s.awake.min < s.awake.max && s.awake.max <= 720))
+            && s.adjust is int && s.adjust >= -30 && s.adjust <= 30
+            && (s.naps == null || (s.naps is int && s.naps >= 0 && s.naps <= 6))
+            && (s.night == null || (s.night is map
+              && s.night.keys().hasOnly(['start', 'end'])
+              && s.night.start is int && s.night.start >= 1020 && s.night.start <= 1380
+              && s.night.end is int && s.night.end >= 240 && s.night.end <= 600)));
+        }
         function validChild() {
           let d = request.resource.data;
           return d.keys().hasOnly(['name', 'birthDate', 'dueDate', 'sexForCurves',
-              'createdBy', 'createdAt', 'updatedBy', 'updatedAt', 'schemaVersion'])
+              'sleepSettings', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt', 'schemaVersion'])
             && d.keys().hasAll(['dueDate', 'sexForCurves'])
+            && validSleepSettings(d.get('sleepSettings', null))
             && text(d.name, 40)
             && civilDate(d.birthDate)
             // Um dia de folga: em alguns fusos já é amanhã em relação ao UTC.

@@ -7,6 +7,7 @@ import {
   type BabyRecord,
 } from '../events/event';
 import { childDetailsSchema, type ChildDetails } from '../family/child';
+import { sleepSettingsSchema, type SleepSettings } from '../sleep/settings';
 
 export const BACKUP_FORMAT = 1;
 export const BACKUP_MAX_BYTES = 30_000_000;
@@ -27,6 +28,7 @@ const fileSchema = z.object({
     z.object({
       id: documentId,
       details: childDetailsSchema,
+      sleepSettings: sleepSettingsSchema.nullable().catch(null),
       photo: z.unknown(),
       events: z.array(z.unknown()),
     }),
@@ -38,6 +40,7 @@ export type BackupEvent = BabyRecord & { id: string; createdAt: number };
 export interface BackupChild {
   id: string;
   details: ChildDetails;
+  sleepSettings: SleepSettings | null;
   photo: string | null;
   events: BackupEvent[];
 }
@@ -49,6 +52,7 @@ export interface Backup {
 export interface ExportedChild {
   id: string;
   details: ChildDetails;
+  sleepSettings: SleepSettings | null;
   photo: string | null;
   events: BabyEvent[];
 }
@@ -66,9 +70,10 @@ export function toBackupFile({ timeZone, children, authorOf }: ExportSource, now
       format: BACKUP_FORMAT,
       exportedAt: new Date(now).toISOString(),
       timeZone,
-      children: children.map(({ id, details, photo: image, events }) => ({
+      children: children.map(({ id, details, sleepSettings, photo: image, events }) => ({
         id,
         details,
+        sleepSettings,
         photo: image,
         events: events.map(({ createdBy, ...event }) => ({
           ...event,
@@ -118,6 +123,7 @@ export function parseBackup(text: string, now: number): ParsedBackup {
     children.set(child.id, {
       id: child.id,
       details: child.details,
+      sleepSettings: child.sleepSettings,
       photo: image.success ? image.data : null,
       events: [...events.values()],
     });

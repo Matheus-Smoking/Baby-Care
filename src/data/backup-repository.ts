@@ -19,7 +19,7 @@ import { eventsRef, stored, toEventList, type Place } from './record-repository'
 export async function readEverything(familyId: string, children: readonly Child[]) {
   let unreadable = 0;
   const result: ExportedChild[] = [];
-  for (const { id, name, birthDate, dueDate, sexForCurves } of children) {
+  for (const { id, name, birthDate, dueDate, sexForCurves, sleepSettings } of children) {
     const [events, avatar] = await Promise.all([
       getDocsFromServer(query(eventsRef({ familyId, childId: id }), orderBy('startAt'))),
       getDocFromServer(avatarRef(familyId, id)),
@@ -30,6 +30,7 @@ export async function readEverything(familyId: string, children: readonly Child[
     result.push({
       id,
       details: { name, birthDate, dueDate, sexForCurves },
+      sleepSettings,
       photo: typeof photo === 'string' ? photo : null,
       events: list.events,
     });
@@ -57,7 +58,9 @@ export async function restore(
 ) {
   for (const { child, isNew, missing } of plans) {
     if (isNew) {
-      await write(setDoc(childRef(familyId, child.id), newChild(uid, child.details)));
+      const { sleepSettings } = child;
+      const data = { ...newChild(uid, child.details), ...(sleepSettings && { sleepSettings }) };
+      await write(setDoc(childRef(familyId, child.id), data));
       if (child.photo) await saveAvatar(uid, familyId, child.id, child.photo);
     }
     for (let start = 0; start < missing.length; start += BATCH) {
