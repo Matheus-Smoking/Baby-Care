@@ -18,6 +18,12 @@ export const test = base.extend<{ problems: string[] }>({
 
 /** Contraste e semântica (axe), rolagem lateral e toque mínimo de 48 px. */
 export async function expectUsable(page: Page) {
+  // No meio de uma entrada animada, o texto ainda está translúcido e o contraste sai errado.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity),
+  );
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();

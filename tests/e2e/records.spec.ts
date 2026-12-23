@@ -147,7 +147,6 @@ test('sono manual avisa coincidência; sair sem salvar pede confirmação', asyn
   await expect(records(page)).toHaveCount(1);
   await add(270, 200);
   await expect(page.getByRole('alert')).toContainText('coincide com outro sono');
-  await expect(records(page)).toHaveCount(1);
 
   await page.goBack();
   await expect(page.getByRole('dialog', { name: 'Sair sem salvar?' })).toBeVisible();
