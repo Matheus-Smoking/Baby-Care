@@ -33,6 +33,54 @@ export type PoopColor = z.infer<typeof poopColorSchema>;
 export const consistencySchema = z.enum(['liquid', 'soft', 'firm']);
 export type Consistency = z.infer<typeof consistencySchema>;
 
+// ---- Medidas, saúde e refeições. Unidades inteiras: gramas, milímetros e décimos de grau.
+
+export const MEASURE_LIMITS = {
+  weightG: { min: 300, max: 40_000 },
+  heightMm: { min: 200, max: 1_300 },
+  headMm: { min: 150, max: 600 },
+} as const;
+const measure = ({ min, max }: { min: number; max: number }) =>
+  z.number().int().min(min).max(max).nullable();
+const measurementDataSchema = z
+  .object({
+    weightG: measure(MEASURE_LIMITS.weightG),
+    heightMm: measure(MEASURE_LIMITS.heightMm),
+    headMm: measure(MEASURE_LIMITS.headMm),
+  })
+  .refine((data) => Object.values(data).some((value) => value !== null));
+export type MeasurementData = z.infer<typeof measurementDataSchema>;
+
+export const TEMPERATURE_LIMITS = { min: 300, max: 450 };
+export const siteSchema = z.enum(['axillary', 'ear', 'forehead', 'oral', 'rectal']);
+export type TemperatureSite = z.infer<typeof siteSchema>;
+
+export const MEDICINE_NAME_MAX = 60;
+export const DOSE_MAX = 10_000;
+export const doseUnitSchema = z.enum(['ml', 'drops', 'mg', 'tablet', 'puff', 'application']);
+export type DoseUnit = z.infer<typeof doseUnitSchema>;
+
+export const FOOD_NAME_MAX = 40;
+export const MAX_FOODS = 12;
+export const acceptanceSchema = z.enum(['liked', 'unsure', 'refused']);
+export type Acceptance = z.infer<typeof acceptanceSchema>;
+const foodSchema = z.object({
+  name: z.string().trim().min(1).max(FOOD_NAME_MAX),
+  acceptance: acceptanceSchema.nullable(),
+});
+export type Food = z.infer<typeof foodSchema>;
+export const symptomSchema = z.enum([
+  'rash',
+  'swelling',
+  'vomiting',
+  'diarrhea',
+  'cough',
+  'breathing',
+  'drowsy',
+  'other',
+]);
+export type Symptom = z.infer<typeof symptomSchema>;
+
 const common = { startAt: instant, note: z.string().min(1).max(NOTE_MAX).nullable() };
 
 /** O que a pessoa registra, sem identificação nem autoria. */
@@ -63,6 +111,44 @@ export const recordSchema = z
           consistency: consistencySchema.nullable(),
         })
         .refine(({ pee, poop }) => pee || poop),
+    }),
+    z.object({
+      ...common,
+      type: z.literal('measurement'),
+      endAt: z.null(),
+      data: measurementDataSchema,
+    }),
+    z.object({
+      ...common,
+      type: z.literal('temperature'),
+      endAt: z.null(),
+      data: z.object({
+        tenths: z.number().int().min(TEMPERATURE_LIMITS.min).max(TEMPERATURE_LIMITS.max),
+        site: siteSchema,
+      }),
+    }),
+    z.object({
+      ...common,
+      type: z.literal('medicine'),
+      endAt: z.null(),
+      data: z.object({
+        name: z.string().trim().min(1).max(MEDICINE_NAME_MAX),
+        dose: z.number().positive().max(DOSE_MAX),
+        unit: doseUnitSchema,
+        /** Próximo horário informado pela pessoa. O aplicativo nunca calcula. */
+        nextAt: instant.nullable(),
+      }),
+    }),
+    z.object({
+      ...common,
+      type: z.literal('solids'),
+      endAt: z.null(),
+      data: z.object({
+        foods: z.array(foodSchema).min(1).max(MAX_FOODS),
+        symptoms: z.array(symptomSchema).max(symptomSchema.options.length),
+        /** Há uma foto em `media`. Evita uma leitura por refeição só para descobrir. */
+        photo: z.boolean(),
+      }),
     }),
   ])
   .refine(({ startAt, endAt }) => endAt === null || endAt > startAt);

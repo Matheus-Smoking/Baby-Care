@@ -1,4 +1,4 @@
-import { Camera, Plus } from 'lucide-react';
+import { Camera, ChartColumn, HeartPulse, Plus, Ruler, Sparkles, Utensils } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { Child, ChildDetails } from '@/domain/family/child';
@@ -7,10 +7,19 @@ import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
 import { ConfirmDialog } from '@/ui/dialog';
 import { SegmentedControl } from '@/ui/segmented-control';
+import { NavList } from '@/ui/nav-list';
+import { toAvatar } from '@/ui/resize-image';
 import { useToast } from '@/ui/toast';
 import { ChildAvatar } from './child-avatar';
 import { ChildForm } from './child-form';
-import { toAvatar } from './resize-image';
+
+const pages = [
+  { to: '/relatorios', label: 'Relatórios', Icon: ChartColumn },
+  { to: '/crescimento', label: 'Crescimento', Icon: Ruler },
+  { to: '/marcos', label: 'Marcos e conquistas', Icon: Sparkles },
+  { to: '/alimentos', label: 'Alimentos', Icon: Utensils },
+  { to: '/saude', label: 'Saúde', Icon: HeartPulse },
+];
 
 interface ChildScreenProps {
   child: Child;
@@ -50,6 +59,7 @@ export function ChildScreen(props: ChildScreenProps) {
           onChange={onSelect}
         />
       )}
+      <NavList label="Acompanhamento" links={pages} />
       {editable ? (
         <>
           <Card className="flex flex-wrap items-center gap-4">

@@ -1,7 +1,32 @@
 import { sideTotals } from '../feeding/nursing';
 import { asleepTime } from '../sleep/sleep';
 import { formatDuration, formatTime } from '../time/clock';
-import type { BabyEvent, Consistency, Milk, PoopColor, Side, SleepKind } from './event';
+import type {
+  Acceptance,
+  BabyEvent,
+  Consistency,
+  DoseUnit,
+  EventType,
+  MeasurementData,
+  Milk,
+  PoopColor,
+  Side,
+  SleepKind,
+  Symptom,
+  TemperatureSite,
+} from './event';
+
+/** Nome de cada tipo nos filtros. */
+export const typeLabels: Record<EventType, string> = {
+  sleep: 'Sono',
+  nursing: 'Peito',
+  bottle: 'Mamadeira',
+  solids: 'Refeição',
+  diaper: 'Fralda',
+  measurement: 'Medidas',
+  temperature: 'Temperatura',
+  medicine: 'Remédio',
+};
 
 export const kindLabels: Record<SleepKind, string> = { nap: 'Soneca', night: 'Sono da noite' };
 export const sideLabels: Record<Side, string> = { left: 'Esquerdo', right: 'Direito' };
@@ -24,6 +49,55 @@ export const consistencyLabels: Record<Consistency, string> = {
   soft: 'Pastoso',
   firm: 'Firme',
 };
+
+export const eventTypes = Object.keys(typeLabels) as EventType[];
+
+export const siteLabels: Record<TemperatureSite, string> = {
+  axillary: 'Axila',
+  ear: 'Ouvido',
+  forehead: 'Testa',
+  oral: 'Boca',
+  rectal: 'Retal',
+};
+export const unitLabels: Record<DoseUnit, string> = {
+  ml: 'ml',
+  drops: 'gotas',
+  mg: 'mg',
+  tablet: 'comprimido',
+  puff: 'jato',
+  application: 'aplicação',
+};
+export const acceptanceLabels: Record<Acceptance, string> = {
+  liked: 'Gostou',
+  unsure: 'Ficou na dúvida',
+  refused: 'Não quis',
+};
+export const symptomLabels: Record<Symptom, string> = {
+  rash: 'Manchas ou coceira na pele',
+  swelling: 'Inchaço nos lábios, no rosto ou na língua',
+  vomiting: 'Vômito',
+  diarrhea: 'Diarreia',
+  cough: 'Tosse ou chiado',
+  breathing: 'Dificuldade para respirar',
+  drowsy: 'Muito sonolento ou mole',
+  other: 'Outro',
+};
+
+/** "7,45": vírgula decimal, sem zeros à toa. */
+export const formatNumber = (value: number, digits = 2) =>
+  value.toLocaleString('pt-BR', { maximumFractionDigits: digits });
+export const formatTemperature = (tenths: number) =>
+  `${(tenths / 10).toLocaleString('pt-BR', { minimumFractionDigits: 1 })} °C`;
+export const formatDose = (dose: number, unit: DoseUnit) =>
+  `${formatNumber(dose)} ${unitLabels[unit]}`;
+export const formatMeasures = ({ weightG, heightMm, headMm }: MeasurementData) =>
+  [
+    weightG !== null && `${formatNumber(weightG / 1000, 3)} kg`,
+    heightMm !== null && `${formatNumber(heightMm / 10, 1)} cm`,
+    headMm !== null && `cabeça ${formatNumber(headMm / 10, 1)} cm`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const list = (...parts: (string | false | null)[]) => parts.filter(Boolean).join(' · ');
@@ -71,6 +145,43 @@ export function describe(event: BabyEvent, timeZone: string) {
         detail: list(
           color && colorLabels[color],
           consistency && consistencyLabels[consistency],
+          event.note,
+        ),
+      };
+    }
+    case 'measurement':
+      return {
+        title: 'Medidas',
+        time: start,
+        detail: list(formatMeasures(event.data), event.note),
+      };
+    case 'temperature':
+      return {
+        title: formatTemperature(event.data.tenths),
+        time: start,
+        detail: list('Temperatura', siteLabels[event.data.site].toLowerCase(), event.note),
+      };
+    case 'medicine': {
+      const { name, dose, unit, nextAt } = event.data;
+      return {
+        title: name,
+        time: start,
+        detail: list(
+          'Remédio',
+          formatDose(dose, unit),
+          nextAt !== null && `próximo às ${formatTime(nextAt, timeZone)}`,
+          event.note,
+        ),
+      };
+    }
+    case 'solids': {
+      const { foods, symptoms } = event.data;
+      return {
+        title: 'Refeição',
+        time: start,
+        detail: list(
+          foods.map(({ name }) => name).join(', '),
+          symptoms.length > 0 && plural(symptoms.length, 'sintoma', 'sintomas'),
           event.note,
         ),
       };

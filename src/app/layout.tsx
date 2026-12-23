@@ -1,4 +1,4 @@
-import { Baby, House, Settings } from 'lucide-react';
+import { Baby, CalendarDays, House, Settings } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { NavLink, Outlet, ScrollRestoration } from 'react-router';
 import { cx } from '@/ui/tone';
@@ -18,6 +18,7 @@ export function Layout() {
 
 const links = [
   { to: '/', label: 'Início', Icon: House, end: true },
+  { to: '/historico', label: 'Histórico', Icon: CalendarDays, end: false },
   { to: '/bebe', label: 'Bebê', Icon: Baby, end: false },
   { to: '/ajustes', label: 'Ajustes', Icon: Settings, end: false },
 ];

@@ -1,5 +1,13 @@
 import { Baby, Users } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Navigate, Route, Routes, useMatch } from 'react-router';
 import type { AuthUser } from '@/data/auth';
 import { hasPendingWrites, observePendingWrites, openDatabase } from '@/data/database';
@@ -7,12 +15,12 @@ import {
   addChild,
   createFamily,
   isEmailAllowed,
-  observeAvatar,
+  observePhoto,
   observeChildren,
   observeFamily,
   observeProfile,
-  removeAvatar,
-  saveAvatar,
+  removePhoto,
+  savePhoto,
   selectChild,
   updateChild,
   type Profile,
@@ -46,6 +54,22 @@ import { deviceTimeZone, useMinute, useToday } from './use-now';
 import { useObserved, type Subscribe } from './use-observed';
 import { useOnline } from './use-online';
 import { useSave } from './use-save';
+
+// Telas de consulta, fora do pacote inicial.
+const HistoryPage = lazy(() => import('./history-page'));
+const ReportsPage = lazy(() => import('./reports-page'));
+const GrowthPage = lazy(() => import('./growth-page'));
+const MilestonesPage = lazy(() => import('./milestones-page'));
+const FoodsPage = lazy(() => import('./foods-page'));
+const HealthPage = lazy(() => import('./health-page'));
+const childPages = [
+  { path: 'historico', Page: HistoryPage },
+  { path: 'relatorios', Page: ReportsPage },
+  { path: 'crescimento', Page: GrowthPage },
+  { path: 'marcos', Page: MilestonesPage },
+  { path: 'alimentos', Page: FoodsPage },
+  { path: 'saude', Page: HealthPage },
+];
 
 /** Transforma uma promessa em observador, para reaproveitar carregamento, erro e repetição. */
 const once =
@@ -318,7 +342,7 @@ function FamilyArea({ user, profile }: { user: AuthUser; profile: Profile }) {
   const childId = child?.id ?? activeChildId;
   const photo = useObserved(
     useCallback<Subscribe<string | null>>(
-      (next, fail) => observeAvatar(activeFamilyId, childId, next, fail),
+      (next, fail) => observePhoto(activeFamilyId, childId, 'avatar', next, fail),
       [activeFamilyId, childId],
     ),
   );
@@ -360,6 +384,11 @@ function FamilyArea({ user, profile }: { user: AuthUser; profile: Profile }) {
     </EmptyState>
   );
   const image = photo.status === 'ready' ? photo.value : null;
+  const authorOf =
+    Object.keys(family.value.members).length > 1
+      ? (id: string) => memberName(family.value, id)
+      : null;
+  const scope = { uid, familyId: activeFamilyId, childId, timeZone };
   return (
     <Shell
       notice={
@@ -390,8 +419,8 @@ function FamilyArea({ user, profile }: { user: AuthUser; profile: Profile }) {
                 onPhoto={(dataUrl) =>
                   save(
                     dataUrl
-                      ? saveAvatar(uid, activeFamilyId, child.id, dataUrl)
-                      : removeAvatar(activeFamilyId, child.id),
+                      ? savePhoto(uid, activeFamilyId, child.id, 'avatar', dataUrl)
+                      : removePhoto(activeFamilyId, child.id, 'avatar'),
                     { message: dataUrl ? 'Foto salva' : 'Foto removida' },
                   )
                 }
@@ -405,6 +434,21 @@ function FamilyArea({ user, profile }: { user: AuthUser; profile: Profile }) {
           path="bebe/novo"
           element={editable ? newChild(false) : <Navigate to="/bebe" replace />}
         />
+        {childPages.map(({ path, Page }) => (
+          <Route
+            key={path}
+            path={`${path}/*`}
+            element={
+              child ? (
+                <Suspense fallback={<Skeleton label="Abrindo" />}>
+                  <Page key={childId} {...{ scope, child, today, editable, records, authorOf }} />
+                </Suspense>
+              ) : (
+                noChild
+              )
+            }
+          />
+        ))}
         <Route
           path="sono"
           element={child ? <SleepPage {...{ child, today, timeZone, records }} /> : noChild}
@@ -451,17 +495,13 @@ function FamilyArea({ user, profile }: { user: AuthUser; profile: Profile }) {
             child ? (
               <HomeArea
                 key={child.id}
-                scope={{ uid, familyId: activeFamilyId, childId: child.id, timeZone }}
+                scope={scope}
                 child={child}
                 today={today}
                 avatar={<ChildAvatar name={child.name} photo={image} />}
                 editable={editable}
                 records={records}
-                authorOf={
-                  Object.keys(family.value.members).length > 1
-                    ? (id) => memberName(family.value, id)
-                    : null
-                }
+                authorOf={authorOf}
               />
             ) : (
               noChild

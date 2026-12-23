@@ -340,6 +340,38 @@ service cloud.firestore {
             && data.color in [null, 'yellow', 'green', 'brown', 'black', 'red', 'white']
             && data.consistency in [null, 'liquid', 'soft', 'firm'];
         }
+        // Limites iguais aos de src/domain/events/event.ts.
+        function measure(value, min, max) {
+          return value == null || (value is int && value >= min && value <= max);
+        }
+        function measurement(data) {
+          return data.keys().hasOnly(['weightG', 'heightMm', 'headMm'])
+            && data.keys().hasAll(['weightG', 'heightMm', 'headMm'])
+            && measure(data.weightG, 300, 40000)
+            && measure(data.heightMm, 200, 1300)
+            && measure(data.headMm, 150, 600)
+            && !(data.weightG == null && data.heightMm == null && data.headMm == null);
+        }
+        function temperature(data) {
+          return data.keys().hasOnly(['tenths', 'site'])
+            && data.tenths is int && data.tenths >= 300 && data.tenths <= 450
+            && data.site in ['axillary', 'ear', 'forehead', 'oral', 'rectal'];
+        }
+        function medicine(data) {
+          return data.keys().hasOnly(['name', 'dose', 'unit', 'nextAt'])
+            && text(data.name, 60)
+            && data.dose is number && data.dose > 0 && data.dose <= 10000
+            && data.unit in ['ml', 'drops', 'mg', 'tablet', 'puff', 'application']
+            && (data.nextAt == null || (data.nextAt is int && data.nextAt > 0));
+        }
+        function solids(data) {
+          return data.keys().hasOnly(['foods', 'symptoms', 'photo'])
+            && data.foods is list && data.foods.size() >= 1 && data.foods.size() <= 12
+            && data.symptoms is list && data.symptoms.size() <= 8
+            && data.symptoms.hasOnly(['rash', 'swelling', 'vomiting', 'diarrhea', 'cough',
+              'breathing', 'drowsy', 'other'])
+            && data.photo is bool;
+        }
         function lasting(d) {
           return pastInstant(d.endAt) && d.endAt > d.startAt
             && d.endAt <= d.startAt + duration.value(48, 'h');
@@ -356,7 +388,11 @@ service cloud.firestore {
               && ((d.type == 'sleep' && lasting(d) && sleepKind(d.data))
                 || (d.type == 'nursing' && lasting(d) && nursingSegments(d.data))
                 || (d.type == 'bottle' && d.endAt == null && bottle(d.data))
-                || (d.type == 'diaper' && d.endAt == null && diaper(d.data)));
+                || (d.type == 'diaper' && d.endAt == null && diaper(d.data))
+                || (d.type == 'measurement' && d.endAt == null && measurement(d.data))
+                || (d.type == 'temperature' && d.endAt == null && temperature(d.data))
+                || (d.type == 'medicine' && d.endAt == null && medicine(d.data))
+                || (d.type == 'solids' && d.endAt == null && solids(d.data)));
           }
           // Quem encerra o cronômetro de outra pessoa mantém a autoria de quem iniciou.
           function fromTimer() {
@@ -406,10 +442,37 @@ service cloud.firestore {
           allow delete: if isOwner(familyId) && (isDeleting(familyId) || !childOpen());
         }
 
+        // Conquistas. O identificador de um marco da lista é fixo: não há como repetir.
+        match /milestones/{milestoneId} {
+          function validMilestone() {
+            let d = request.resource.data;
+            return d.keys().hasOnly(['title', 'achievedOn', 'note', 'photo',
+                'createdBy', 'createdAt', 'updatedBy', 'updatedAt', 'schemaVersion'])
+              && milestoneId.matches('^[A-Za-z0-9-]{1,40}$')
+              && (d.title == null || text(d.title, 60))
+              && civilDate(d.achievedOn)
+              && timestamp.date(int(d.achievedOn[0:4]), int(d.achievedOn[5:7]),
+                  int(d.achievedOn[8:10])) <= request.time + duration.value(1, 'd')
+              && (d.note == null || text(d.note, 500))
+              && d.photo is bool
+              && d.updatedBy == request.auth.uid
+              && d.updatedAt == request.time
+              && d.schemaVersion == 1;
+          }
+          allow read: if isMember(familyId);
+          allow create: if isEditor(familyId) && childOpen() && validMilestone()
+            && request.resource.data.createdBy == request.auth.uid
+            && request.resource.data.createdAt == request.time;
+          allow update: if isEditor(familyId) && childOpen() && validMilestone()
+            && !changed().hasAny(['createdBy', 'createdAt']);
+          allow delete: if isEditor(familyId) || isOwner(familyId);
+        }
+
+        // `avatar`, foto de refeição (e-) ou de conquista (m-).
         match /media/{mediaId} {
           allow read: if isMember(familyId);
           allow create, update: if isEditor(familyId)
-            && mediaId == 'avatar'
+            && (mediaId == 'avatar' || mediaId.matches('^[em]-[A-Za-z0-9-]{1,40}$'))
             && childOpen()
             && request.resource.data.keys().hasOnly(['dataUrl', 'updatedBy', 'updatedAt'])
             && request.resource.data.dataUrl is string

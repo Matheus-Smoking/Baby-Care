@@ -34,7 +34,7 @@ async function eraseAll(source: CollectionReference, onProgress: Progress) {
 
 async function eraseChildData(familyId: string, childId: string, onProgress: Progress) {
   const child = childRef(familyId, childId);
-  for (const name of ['events', 'timers', 'media'])
+  for (const name of ['events', 'timers', 'milestones', 'media'])
     await eraseAll(collection(child, name), onProgress);
   await write(deleteDoc(child));
 }

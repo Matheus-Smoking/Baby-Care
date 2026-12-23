@@ -13,6 +13,8 @@ const details = { name: 'Bebê', birthDate: '2026-05-01', dueDate: null, sexForC
 const SETTINGS = { awake: null, adjust: 15, naps: 3, night: null };
 const PHOTO = 'data:image/jpeg;base64,AAAA';
 
+const ROLLED = { id: 'rola', title: null, achievedOn: '2026-06-01', note: null, photo: true };
+
 const bottle = (n: number, extra: Partial<BabyEvent<'bottle'>> = {}): BabyEvent => ({
   id: id(n),
   type: 'bottle',
@@ -37,7 +39,17 @@ const sleep: BabyEvent = {
 };
 const source = (events: BabyEvent[], extra: Partial<ExportSource> = {}): ExportSource => ({
   timeZone: TZ,
-  children: [{ id: id(900), details, sleepSettings: SETTINGS, photo: PHOTO, events }],
+  children: [
+    {
+      id: id(900),
+      details,
+      sleepSettings: SETTINGS,
+      photo: PHOTO,
+      events,
+      milestones: [ROLLED],
+      photos: { 'm-rola': PHOTO },
+    },
+  ],
   authorOf: () => 'Ana',
   ...extra,
 });
@@ -48,7 +60,15 @@ const parsed = (text: string) => {
 };
 interface BackupFile {
   format: number;
-  children: [{ id: string; photo: string; events: [Record<string, unknown>] }];
+  children: [
+    {
+      id: string;
+      photo: string;
+      events: [Record<string, unknown>];
+      milestones?: Record<string, unknown>[];
+      photos?: Record<string, unknown>;
+    },
+  ];
 }
 /** Altera o arquivo como faria alguém com um editor de texto. */
 const tampered = (change: (file: BackupFile, child: BackupFile['children'][0]) => void) => {
@@ -78,6 +98,8 @@ describe('backup', () => {
                 expect(createdBy).toBe('uid-secreto');
                 return rest;
               }),
+              milestones: [ROLLED],
+              photos: { 'm-rola': PHOTO },
             },
           ]);
         },
@@ -118,6 +140,34 @@ describe('backup', () => {
     expect(result).toMatchObject({ backup: { children: [{ photo: null }] } });
   });
 
+  test('arquivo de versão anterior, sem conquistas nem fotos, continua valendo', () => {
+    const result = tampered((_, child) => {
+      delete child.milestones;
+      delete child.photos;
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      invalid: 0,
+      backup: { children: [{ milestones: [], photos: {} }] },
+    });
+  });
+  test('conquista inválida é contada; foto com nome ou conteúdo estranho é descartada', () => {
+    const result = tampered((_, child) => {
+      child.milestones = [{ ...ROLLED, id: '../x' }, { ...ROLLED, achievedOn: 'ontem' }, ROLLED];
+      child.photos = { avatar: PHOTO, 'e-../x': PHOTO, 'e-a': 'data:text/html,x', 'e-b': PHOTO };
+    });
+    expect(result).toMatchObject({
+      invalid: 2,
+      backup: { children: [{ milestones: [ROLLED], photos: { 'e-b': PHOTO } }] },
+    });
+  });
+  test('restaurar conquistas também não duplica', () => {
+    const { backup } = parsed(toBackupFile(source([]), NOW));
+    expect(planRestore(backup, new Map())[0]?.missingMilestones).toHaveLength(1);
+    const existing = new Map([[id(900), new Set(['m-rola'])]]);
+    expect(planRestore(backup, existing)[0]?.missingMilestones).toEqual([]);
+  });
+
   test('restaurar só acrescenta o que falta; repetir não acrescenta nada', () => {
     const { backup } = parsed(toBackupFile(source([bottle(1), bottle(2)]), NOW));
     const [first] = planRestore(backup, new Map());
@@ -138,7 +188,30 @@ describe('planilha', () => {
   test('tem cabeçalho e valores separados por coluna, no fuso da família', () => {
     const [header, row] = lines([sleep]);
     expect(header?.startsWith('\uFEFFCriança;Registro;Início')).toBe(true);
-    expect(row).toBe('Bebê;Soneca;2026-06-10 10:00;2026-06-10 11:00;50;;;;;;;;Ana');
+    expect(row).toBe('Bebê;Soneca;2026-06-10 10:00;2026-06-10 11:00;50;;;;;;;;;;;;;Ana');
+  });
+  test('medidas, temperatura, remédio e refeição têm unidade e detalhes', () => {
+    const { data: _data, type: _type, ...others } = bottle(1);
+    const rest = { ...others, endAt: null };
+    const rows = lines([
+      { ...rest, type: 'measurement', data: { weightG: 7450, heightMm: 655, headMm: null } },
+      { ...rest, type: 'temperature', data: { tenths: 375, site: 'axillary' } },
+      { ...rest, type: 'medicine', data: { name: '=A', dose: 2.5, unit: 'ml', nextAt: NOW } },
+      {
+        ...rest,
+        type: 'solids',
+        data: {
+          foods: [{ name: 'Banana', acceptance: 'liked' }],
+          symptoms: ['rash'],
+          photo: false,
+        },
+      },
+    ]);
+    expect(rows[1]).toContain(';7,45;65,5;;');
+    expect(rows[2]).toContain(';37,5;Axila;');
+    expect(rows[3]).toContain(`;'=A;`);
+    expect(rows[3]).toContain('2,5 ml, próximo: 2026-06-10 12:00');
+    expect(rows[4]).toContain('Banana (Gostou), Sintoma: Manchas');
   });
   test.each(['=1+1', '+55', '-1', '@SUM(A1)', '\t=1', ' =1'])('texto %j não vira fórmula', (note) =>
     expect(lines([bottle(1, { note })])[1]).toContain(`;'${note};Ana`),

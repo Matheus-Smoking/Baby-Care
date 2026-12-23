@@ -17,14 +17,17 @@ import {
 } from 'firebase/firestore';
 import type { ZodType } from 'zod';
 import {
+  isType,
   nursingTimerSchema,
   recordSchema,
   sleepTimerSchema,
   type BabyEvent,
   type BabyRecord,
+  type EventType,
   type NursingTimer,
   type SleepTimer,
 } from '@/domain/events/event';
+import { DAY } from '@/domain/time/clock';
 import { database, readHistoryMark, saveHistoryMark, write } from './database';
 import { guarded, type Fail, type Next } from './observe';
 
@@ -93,8 +96,8 @@ export const observeEvents = (place: Place, since: number, next: Next<EventList>
     fail,
   );
 
-/** Teto do histórico: 14 dias com folga. */
-const MAX_HISTORY = 900;
+/** Teto por dia lido, com folga sobre os cerca de 30 esperados. */
+const MAX_PER_DAY = 60;
 
 /**
  * Registros de `since` até `until`, exclusive. Mudam pouco: o servidor é lido uma vez por dia e
@@ -104,6 +107,8 @@ export function observeHistory(
   { familyId, childId }: Place,
   since: number,
   until: number,
+  /** Cada uso tem período próprio e a sua marca. */
+  use: string,
   next: Next<EventList>,
   fail: Fail,
 ) {
@@ -112,9 +117,10 @@ export function observeHistory(
     where('startAt', '>=', Timestamp.fromMillis(since)),
     where('startAt', '<', Timestamp.fromMillis(until)),
     orderBy('startAt', 'desc'),
-    limit(MAX_HISTORY),
+    limit(Math.ceil((until - since) / DAY) * MAX_PER_DAY),
   );
-  const [day, count] = (readHistoryMark(childId) ?? '').split(':');
+  const mark = `${childId}:${use}`;
+  const [day, count] = (readHistoryMark(mark) ?? '').split(':');
   let stop: () => void = () => undefined;
   let stopped = false;
   const fromServer = () => {
@@ -123,7 +129,7 @@ export function observeHistory(
       { includeMetadataChanges: true },
       guarded(
         (snapshot: QuerySnapshot) => {
-          if (!snapshot.metadata.fromCache) saveHistoryMark(childId, `${since}:${snapshot.size}`);
+          if (!snapshot.metadata.fromCache) saveHistoryMark(mark, `${since}:${snapshot.size}`);
           return toEventList(snapshot);
         },
         next,
@@ -157,6 +163,56 @@ export function observeHistory(
     stop();
   };
 }
+
+/** Página do histórico, do mais recente ao mais antigo. `complete`: não há mais nada no período. */
+export const observePeriod = (
+  place: Place,
+  since: number,
+  until: number,
+  size: number,
+  next: Next<EventList & { complete: boolean }>,
+  fail: Fail,
+) =>
+  onSnapshot(
+    query(
+      eventsRef(place),
+      where('startAt', '>=', Timestamp.fromMillis(since)),
+      where('startAt', '<', Timestamp.fromMillis(until)),
+      orderBy('startAt', 'desc'),
+      limit(size),
+    ),
+    guarded(
+      (snapshot: QuerySnapshot) => ({
+        ...toEventList(snapshot),
+        complete: snapshot.size < size,
+      }),
+      next,
+      fail,
+    ),
+    fail,
+  );
+
+const MAX_OF_TYPE = 1500;
+
+/** Todos de um tipo pouco frequente. Só igualdade: não precisa de índice composto. */
+export const observeType = <T extends EventType>(
+  place: Place,
+  type: T,
+  next: Next<{ events: BabyEvent<T>[]; unreadable: number }>,
+  fail: Fail,
+) =>
+  onSnapshot(
+    query(eventsRef(place), where('type', '==', type), limit(MAX_OF_TYPE)),
+    guarded(
+      (snapshot: QuerySnapshot) => {
+        const { events, unreadable } = toEventList(snapshot);
+        return { unreadable, events: events.filter(isType(type)) };
+      },
+      next,
+      fail,
+    ),
+    fail,
+  );
 
 export type TimerKind = 'sleep' | 'nursing';
 /** Cronômetro ligado que não dá para interpretar: a única saída é descartá-lo. */

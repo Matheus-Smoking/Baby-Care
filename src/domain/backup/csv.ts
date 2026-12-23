@@ -1,4 +1,13 @@
-import { colorLabels, consistencyLabels, describe, milkLabels } from '../events/describe';
+import {
+  acceptanceLabels,
+  colorLabels,
+  consistencyLabels,
+  describe,
+  formatDose,
+  milkLabels,
+  siteLabels,
+  symptomLabels,
+} from '../events/describe';
 import type { BabyEvent } from '../events/event';
 import { sideTotals } from '../feeding/nursing';
 import { asleepTime } from '../sleep/sleep';
@@ -27,35 +36,99 @@ const HEADER = [
   'Leite',
   'Cor',
   'Consistência',
+  'Peso (kg)',
+  'Comprimento (cm)',
+  'Perímetro cefálico (cm)',
+  'Temperatura (°C)',
+  'Detalhes',
   'Observação',
   'Registrado por',
 ];
 
 const minutes = (ms: number) => Math.round(ms / MINUTE);
 
-function columns(event: BabyEvent): (string | number | null)[] {
+type Column =
+  | 'duration'
+  | 'left'
+  | 'right'
+  | 'amount'
+  | 'milk'
+  | 'color'
+  | 'consistency'
+  | 'weight'
+  | 'height'
+  | 'head'
+  | 'temperature'
+  | 'details';
+const ORDER: readonly Column[] = [
+  'duration',
+  'left',
+  'right',
+  'amount',
+  'milk',
+  'color',
+  'consistency',
+  'weight',
+  'height',
+  'head',
+  'temperature',
+  'details',
+];
+
+const decimal = (value: number | null, divisor: number) =>
+  value === null ? null : (value / divisor).toString().replace('.', ',');
+
+function values(
+  event: BabyEvent,
+  timeZone: string,
+): Partial<Record<Column, string | number | null>> {
   switch (event.type) {
     case 'sleep':
-      return [minutes(asleepTime(event)), null, null, null, null, null, null];
+      return { duration: minutes(asleepTime(event)) };
     case 'nursing': {
       const { left, right, total } = sideTotals(event.data.segments);
-      return [minutes(total), minutes(left), minutes(right), null, null, null, null];
+      return { duration: minutes(total), left: minutes(left), right: minutes(right) };
     }
     case 'bottle':
-      return [null, null, null, event.data.amountMl, milkLabels[event.data.milk], null, null];
+      return { amount: event.data.amountMl, milk: milkLabels[event.data.milk] };
     case 'diaper': {
       const { color, consistency } = event.data;
-      return [
-        null,
-        null,
-        null,
-        null,
-        null,
-        color && colorLabels[color],
-        consistency && consistencyLabels[consistency],
-      ];
+      return {
+        color: color && colorLabels[color],
+        consistency: consistency && consistencyLabels[consistency],
+      };
+    }
+    case 'measurement':
+      return {
+        weight: decimal(event.data.weightG, 1000),
+        height: decimal(event.data.heightMm, 10),
+        head: decimal(event.data.headMm, 10),
+      };
+    case 'temperature':
+      return { temperature: decimal(event.data.tenths, 10), details: siteLabels[event.data.site] };
+    case 'medicine': {
+      const { dose, unit, nextAt } = event.data;
+      const next =
+        nextAt === null ? '' : `, próximo: ${toLocal(nextAt, timeZone).replace('T', ' ')}`;
+      return { details: formatDose(dose, unit) + next };
+    }
+    case 'solids': {
+      const { foods, symptoms } = event.data;
+      return {
+        details: [
+          ...foods.map(({ name, acceptance }) =>
+            acceptance ? `${name} (${acceptanceLabels[acceptance]})` : name,
+          ),
+          ...symptoms.map((symptom) => `Sintoma: ${symptomLabels[symptom]}`),
+        ].join(', '),
+      };
     }
   }
+}
+
+function columns(event: BabyEvent, timeZone: string) {
+  const row = values(event, timeZone);
+  return ORDER.map((name) => row[name] ?? null);
 }
 
 /** Ponto e vírgula e marca UTF-8: abre certo no Excel em português. */
@@ -67,7 +140,7 @@ export function toCsv({ timeZone, children, authorOf }: ExportSource): string {
       describe(event, timeZone).title,
       local(event.startAt),
       event.endAt === null ? null : local(event.endAt),
-      ...columns(event),
+      ...columns(event, timeZone),
       event.note,
       authorOf(event.createdBy),
     ]),

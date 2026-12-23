@@ -11,3 +11,12 @@ export const toneText: Record<Tone, string> = {
 };
 
 export const cx = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' ');
+
+export const toneFill: Record<Tone, string> = {
+  accent: 'bg-accent',
+  sleep: 'bg-sleep',
+  feeding: 'bg-feeding',
+  diaper: 'bg-diaper',
+  health: 'bg-health',
+  growth: 'bg-growth',
+};

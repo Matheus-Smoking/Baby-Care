@@ -1,13 +1,14 @@
-import { Baby, Droplets, Heart, Milk, Moon, Utensils } from 'lucide-react';
+import { Baby, Droplets, Moon, Utensils } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import { describe, plural } from '@/domain/events/describe';
-import type { BabyEvent, EventType } from '@/domain/events/event';
+import type { BabyEvent } from '@/domain/events/event';
 import {
   asleepWithin,
   awakeSince,
   dayInterval,
   dayTotals,
   eventsOn,
+  feedCount,
   nextFeed,
   toDayMinutes,
 } from '@/domain/events/summary';
@@ -22,10 +23,10 @@ import { formatDuration, formatTime, type Interval } from '@/domain/time/clock';
 import { Button } from '@/ui/button';
 import { Card, StatTile } from '@/ui/card';
 import { DayRing, type RingSegment } from '@/ui/day-ring';
+import { recordLooks } from '@/ui/record-looks';
 import { EmptyState } from '@/ui/states';
 import { TimelineItem } from '@/ui/timeline-item';
 import { Timer } from '@/ui/timer';
-import type { Tone } from '@/ui/tone';
 
 export interface HomeActions {
   onSleep: () => void;
@@ -33,6 +34,10 @@ export interface HomeActions {
   onNursing: () => void;
   onBottle: () => void;
   onDiaper: () => void;
+  onSolids: () => void;
+  onTemperature: () => void;
+  onMedicine: () => void;
+  onMeasurement: () => void;
   onOpen: (event: BabyEvent) => void;
 }
 
@@ -50,6 +55,8 @@ interface HomeScreenProps {
   /** Cronômetros em andamento, montados por quem conhece cada módulo. */
   running: ReactNode;
   nextSleep: ReactNode;
+  /** Avisos sobre remédios, no topo. */
+  alerts: ReactNode;
   /** Sonos estimados para o resto do dia, só para o desenho. */
   planned: readonly PlannedSleep[];
   /** Quem registrou, quando há mais de uma pessoa na família. */
@@ -57,13 +64,6 @@ interface HomeScreenProps {
   /** `null` para quem só acompanha. */
   actions: HomeActions | null;
 }
-
-const looks: Record<EventType, { Icon: typeof Moon; tone: Tone }> = {
-  sleep: { Icon: Moon, tone: 'sleep' },
-  nursing: { Icon: Heart, tone: 'feeding' },
-  bottle: { Icon: Milk, tone: 'feeding' },
-  diaper: { Icon: Droplets, tone: 'diaper' },
-};
 
 export function HomeScreen(props: HomeScreenProps) {
   const {
@@ -74,6 +74,7 @@ export function HomeScreen(props: HomeScreenProps) {
     events,
     unreadable,
     running,
+    alerts,
     nextSleep,
     actions,
     authorOf,
@@ -103,6 +104,7 @@ export function HomeScreen(props: HomeScreenProps) {
         </div>
       </header>
 
+      {alerts}
       {running}
       {actions && <Actions {...props} actions={actions} />}
       {nextSleep}
@@ -148,16 +150,22 @@ function Actions({
           : 'Dormiu',
       onClick: actions.onSleep,
       disabled: sleepTimer !== null,
-      ...looks.sleep,
+      ...recordLooks.sleep,
     },
     {
       label: nursingTimer ? 'Mamando' : 'Peito',
       onClick: actions.onNursing,
       disabled: nursingTimer !== null,
-      ...looks.nursing,
+      ...recordLooks.nursing,
     },
-    { label: 'Mamadeira', onClick: actions.onBottle, disabled: false, ...looks.bottle },
-    { label: 'Fralda', onClick: actions.onDiaper, disabled: false, ...looks.diaper },
+    { label: 'Mamadeira', onClick: actions.onBottle, disabled: false, ...recordLooks.bottle },
+    { label: 'Fralda', onClick: actions.onDiaper, disabled: false, ...recordLooks.diaper },
+  ];
+  const others = [
+    { label: 'Refeição', onClick: actions.onSolids, ...recordLooks.solids },
+    { label: 'Temperatura', onClick: actions.onTemperature, ...recordLooks.temperature },
+    { label: 'Remédio', onClick: actions.onMedicine, ...recordLooks.medicine },
+    { label: 'Medidas', onClick: actions.onMeasurement, ...recordLooks.measurement },
   ];
   return (
     <section aria-label="Registrar">
@@ -171,6 +179,14 @@ function Actions({
             onClick={onClick}
           >
             <Icon aria-hidden size={24} style={{ color: `var(--${tone})` }} />
+            {label}
+          </Button>
+        ))}
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {others.map(({ label, onClick, Icon, tone }) => (
+          <Button key={label} variant="secondary" className="px-2" onClick={onClick}>
+            <Icon aria-hidden size={20} style={{ color: `var(--${tone})` }} />
             {label}
           </Button>
         ))}
@@ -211,7 +227,7 @@ function Today({ today, now, timeZone, events, sleepTimer, planned }: HomeScreen
   const totals = dayTotals(today, timeZone, events, sleepTimer, now);
   const segments = daySegments({ today, now, timeZone, events, sleepTimer, planned });
   const awake = awakeSince(events);
-  const feeds = totals.nursings + totals.bottles;
+  const feeds = feedCount(totals);
 
   return (
     <section aria-labelledby="hoje-resumo" className="flex flex-col gap-3">
@@ -257,9 +273,10 @@ function Today({ today, now, timeZone, events, sleepTimer, planned }: HomeScreen
             [
               totals.nursings > 0 && `peito ${formatDuration(totals.nursingTime)}`,
               totals.bottles > 0 && `mamadeira ${totals.bottleMl} ml`,
+              totals.meals > 0 && plural(totals.meals, 'refeição', 'refeições'),
             ]
               .filter(Boolean)
-              .join(' · ') || 'Peito e mamadeira'
+              .join(' · ') || 'Peito, mamadeira e refeições'
           }
         />
         <StatTile
@@ -324,7 +341,7 @@ function DayList({ title, date, timeZone, events, actions, authorOf, children }:
       ) : (
         <ul className="divide-y divide-line">
           {items.map((event) => {
-            const { Icon, tone } = looks[event.type];
+            const { Icon, tone } = recordLooks[event.type];
             const { title: name, time, detail } = describe(event, timeZone);
             const author = authorOf && `por ${authorOf(event.createdBy)}`;
             return (

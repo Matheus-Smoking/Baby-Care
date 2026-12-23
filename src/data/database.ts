@@ -43,14 +43,14 @@ async function wipe(db: Firestore) {
 }
 
 /** Aparelho compartilhado não tem cópia local, então também não guarda a marca. */
-export function readHistoryMark(childId: string) {
-  return isSharedDevice() ? null : localStorage.getItem(HISTORY_PREFIX + childId);
+export function readHistoryMark(name: string) {
+  return isSharedDevice() ? null : localStorage.getItem(HISTORY_PREFIX + name);
 }
 
-export function saveHistoryMark(childId: string, mark: string) {
+export function saveHistoryMark(name: string, mark: string) {
   if (isSharedDevice()) return;
   try {
-    localStorage.setItem(HISTORY_PREFIX + childId, mark);
+    localStorage.setItem(HISTORY_PREFIX + name, mark);
   } catch {
     // Sem espaço: só custa ler o servidor de novo na próxima abertura.
   }

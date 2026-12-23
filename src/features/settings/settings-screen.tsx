@@ -1,9 +1,10 @@
-import { ChevronRight, Database, Moon, Users } from 'lucide-react';
+import { Database, Moon, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
 import { ConfirmDialog } from '@/ui/dialog';
+import { NavList } from '@/ui/nav-list';
 
 interface SettingsScreenProps {
   name: string;
@@ -40,23 +41,14 @@ export function SettingsScreen(props: SettingsScreenProps) {
           O tema Noite usa pouco brilho e tons quentes, para o quarto escuro.
         </p>
       </Card>
-      <nav aria-label="Mais ajustes" className="flex flex-col gap-2">
-        {[
+      <NavList
+        label="Mais ajustes"
+        links={[
           { to: '/ajustes/sono', label: 'Ajustes de sono', Icon: Moon },
           { to: '/ajustes/familia', label: 'Família e convites', Icon: Users },
           { to: '/ajustes/dados', label: 'Backup e exclusão de dados', Icon: Database },
-        ].map(({ to, label, Icon }) => (
-          <Link
-            key={to}
-            to={to}
-            className="flex min-h-14 items-center gap-3 rounded-card bg-raised px-5 font-semibold shadow-card"
-          >
-            <Icon aria-hidden size={22} className="text-accent" />
-            <span className="flex-1">{label}</span>
-            <ChevronRight aria-hidden size={20} className="text-muted" />
-          </Link>
-        ))}
-      </nav>
+        ]}
+      />
       <Link
         to="/privacidade"
         className="flex min-h-12 items-center text-accent underline underline-offset-4"

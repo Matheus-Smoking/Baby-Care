@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
-import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
+import { Navigate, Route, Routes, useNavigate } from 'react-router';
 import {
   observeEvents,
   observeHistory,
@@ -8,35 +8,31 @@ import {
   type RecordScope,
   type Timers,
 } from '@/data/record-repository';
-import { isType, type BabyEvent } from '@/domain/events/event';
+import { isType } from '@/domain/events/event';
 import type { Child } from '@/domain/family/child';
-import {
-  finishNursing,
-  isUnusuallyLongNursing,
-  sideTotals,
-  suggestedSide,
-} from '@/domain/feeding/nursing';
+import { finishNursing, isUnusuallyLongNursing, sideTotals } from '@/domain/feeding/nursing';
 import { HISTORY_DAYS, type PlannedSleep } from '@/domain/sleep/prediction';
-import { nightOf, type NightPeriod } from '@/domain/sleep/settings';
-import { finishSleep, isUnusuallyLong, runningSleep } from '@/domain/sleep/sleep';
+import { nightOf } from '@/domain/sleep/settings';
+import { finishSleep, isUnusuallyLong } from '@/domain/sleep/sleep';
 import { addDays, type CivilDate } from '@/domain/time/civil-date';
-import { startOfDay } from '@/domain/time/clock';
-import { DiaperForm, QuickDiaper } from '@/features/diapers/diaper-form';
-import { BottleForm } from '@/features/feeding/bottle-form';
+import { DAY, startOfDay } from '@/domain/time/clock';
 import { NursingCard } from '@/features/feeding/nursing-card';
-import { NursingForm } from '@/features/feeding/nursing-form';
-import { StartNursing } from '@/features/feeding/start-nursing';
+import { CloseDosesAlert } from '@/features/health/close-doses-alert';
 import { HomeScreen } from '@/features/home/home-screen';
 import { NextSleepCard } from '@/features/sleep/next-sleep-card';
 import { SleepCard } from '@/features/sleep/sleep-card';
-import { SleepForm, SleepTimerForm } from '@/features/sleep/sleep-form';
 import { Button } from '@/ui/button';
-import { Sheet } from '@/ui/dialog';
 import { ErrorState, Skeleton } from '@/ui/states';
 import { NotFound } from './error-pages';
-import { recordActions, type RecordActions } from './record-actions';
+import { recordActions } from './record-actions';
+import {
+  AdjustSleep,
+  authorName,
+  RecordSheets,
+  ReviewTimer,
+  type SheetProps,
+} from './record-sheets';
 import { setNightMode } from './theme';
-import { useFirst } from './use-first';
 import { useForecast } from './use-forecast';
 import { useMinute } from './use-now';
 import { useObserved, type Observed, type Subscribe } from './use-observed';
@@ -68,7 +64,7 @@ export function useRecords(
   const oldest = startOfDay(addDays(today, -HISTORY_DAYS - 2), timeZone);
   const history = useObserved(
     useCallback<Subscribe<EventList>>(
-      (next, fail) => observeHistory({ familyId, childId }, oldest, since, next, fail),
+      (next, fail) => observeHistory({ familyId, childId }, oldest, since, 'previsao', next, fail),
       [familyId, childId, oldest, since],
     ),
   );
@@ -79,15 +75,6 @@ export function useRecords(
     ),
   );
   return { history, events, timers };
-}
-
-/** Fecha o painel voltando na história; aberto direto pelo endereço, vai ao início. */
-function useClose() {
-  const navigate = useNavigate();
-  return useCallback(() => {
-    const { idx } = (window.history.state ?? {}) as { idx?: number };
-    void (idx ? navigate(-1) : navigate('/', { replace: true }));
-  }, [navigate]);
 }
 
 const NONE: PlannedSleep[] = [];
@@ -201,6 +188,10 @@ export function HomeArea(props: HomeAreaProps) {
   );
 
   const sheets: SheetProps = {
+    home: '/',
+    place: scope,
+    child,
+    authorOf,
     actions,
     night,
     events: list,
@@ -222,6 +213,14 @@ export function HomeArea(props: HomeAreaProps) {
         sleepTimer={sleep}
         nursingTimer={nursing}
         running={running}
+        alerts={
+          <CloseDosesAlert
+            medicines={list.filter(isType('medicine'))}
+            since={now - DAY}
+            authorOf={authorName(authorOf)}
+            timeZone={timeZone}
+          />
+        }
         nextSleep={<NextSleepCard state={next} timeZone={timeZone} linked />}
         planned={
           next.status === 'ready' && next.forecast.kind === 'estimate' && !next.forecast.late
@@ -237,194 +236,25 @@ export function HomeArea(props: HomeAreaProps) {
                 onNursing: open('/novo/peito'),
                 onBottle: open('/novo/mamadeira'),
                 onDiaper: open('/novo/fralda'),
+                onSolids: open('/novo/refeicao'),
+                onTemperature: open('/novo/temperatura'),
+                onMedicine: open('/novo/remedio'),
+                onMeasurement: open('/novo/medidas'),
                 onOpen: (event) => open(`/registro/${event.id}`)(),
               }
             : null
         }
       />
+      <RecordSheets {...sheets} editable={editable} />
       <Routes>
         <Route index element={null} />
-        <Route path="novo/:form" element={guard(<NewRecord {...sheets} />)} />
-        <Route path="registro/:id" element={guard(<EditRecord {...sheets} />)} />
+        {['novo/:form', 'registro/:id'].map((path) => (
+          <Route key={path} path={path} element={null} />
+        ))}
         <Route path="ajustar/sono" element={guard(<AdjustSleep {...sheets} />)} />
         <Route path="encerrar/:kind" element={guard(<ReviewTimer {...sheets} />)} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </>
   );
-}
-
-interface SheetProps {
-  night: NightPeriod;
-  actions: RecordActions;
-  events: readonly BabyEvent[];
-  timers: Timers;
-  timeZone: string;
-  birthAt: number;
-}
-
-/** Sonos com que um novo registro pode coincidir, inclusive o que está em andamento. */
-function sleepsOf(events: readonly BabyEvent[], { sleep }: Timers): BabyEvent<'sleep'>[] {
-  const recorded = events.filter(isType('sleep'));
-  if (!sleep) return recorded;
-  const { startAt, endAt } = runningSleep(sleep, Date.now());
-  const { eventId: id, createdBy, createdAt } = sleep;
-  const data = { kind: sleep.data.kind, kindSource: sleep.data.kindSource, wakings: {} };
-  return [
-    ...recorded,
-    { type: 'sleep', id, createdBy, createdAt, note: null, startAt, endAt, data },
-  ];
-}
-
-function NewRecord({ actions, night, events, timers, timeZone, birthAt }: SheetProps) {
-  const { form } = useParams();
-  const navigate = useNavigate();
-  const onClose = useClose();
-  const swap = (path: string) => () =>
-    void navigate(path, { replace: true, preventScrollReset: true });
-  const suggested = suggestedSide(events.find(isType('nursing'))?.data.segments);
-  const common = { initial: null, timeZone, birthAt, onSave: actions.add, onClose };
-  switch (form) {
-    case 'sono':
-      return (
-        <SleepForm
-          {...common}
-          night={night}
-          title="Registrar sono"
-          others={sleepsOf(events, timers)}
-        />
-      );
-    case 'peito':
-      return (
-        <StartNursing
-          suggested={suggested}
-          onStart={(side) => {
-            if (!timers.nursing) actions.startNursing(side);
-            onClose();
-          }}
-          onManual={swap('/novo/mamada')}
-          onClose={onClose}
-        />
-      );
-    case 'mamada':
-      return <NursingForm {...common} title="Registrar mamada" suggested={suggested} />;
-    case 'mamadeira':
-      return <BottleForm {...common} events={events} last={events.find(isType('bottle'))} />;
-    case 'fralda':
-      return <QuickDiaper onSave={actions.add} onDetails={swap('/novo/troca')} onClose={onClose} />;
-    case 'troca':
-      return <DiaperForm {...common} />;
-    default:
-      return <Navigate to="/" replace />;
-  }
-}
-
-function EditRecord({ actions, night, events, timers, timeZone, birthAt }: SheetProps) {
-  const { id } = useParams();
-  const onClose = useClose();
-  const event = useFirst(() => events.find((e) => e.id === id));
-  if (!event) {
-    return (
-      <Sheet
-        open
-        onOpenChange={onClose}
-        title="Registro não encontrado"
-        description="Ele pode ter sido excluído ou ser anterior a ontem."
-      >
-        {null}
-      </Sheet>
-    );
-  }
-  const common = {
-    timeZone,
-    birthAt,
-    onSave: (record: Parameters<RecordActions['update']>[1]) => actions.update(event, record),
-    onDelete: () => actions.remove(event),
-    onClose,
-  };
-  switch (event.type) {
-    case 'sleep':
-      return (
-        <SleepForm
-          {...common}
-          night={night}
-          title="Editar sono"
-          initial={event}
-          id={event.id}
-          others={sleepsOf(events, timers)}
-        />
-      );
-    case 'nursing':
-      return <NursingForm {...common} title="Editar mamada" initial={event} suggested={null} />;
-    case 'bottle':
-      return <BottleForm {...common} initial={event} last={undefined} events={events} />;
-    case 'diaper':
-      return <DiaperForm {...common} initial={event} />;
-  }
-}
-
-function AdjustSleep({ actions, timers, timeZone, birthAt }: SheetProps) {
-  const onClose = useClose();
-  const timer = useFirst(() => timers.sleep);
-  if (!timer) return <Navigate to="/" replace />;
-  const wakings = Object.values(timer.data.wakings).map((w) => w.startAt);
-  return (
-    <SleepTimerForm
-      startAt={timer.startAt}
-      kind={timer.data.kind}
-      timeZone={timeZone}
-      birthAt={birthAt}
-      latestStart={Math.min(...wakings, Infinity)}
-      onSave={(startAt, kind) => actions.adjustSleep(timers.sleep ?? timer, startAt, kind)}
-      onClose={onClose}
-    />
-  );
-}
-
-const REVIEW = 'O cronômetro ficou ligado por bastante tempo. Confira os horários antes de salvar.';
-
-function ReviewTimer({ actions, night, events, timers, timeZone, birthAt }: SheetProps) {
-  const { kind } = useParams();
-  const onClose = useClose();
-  const { sleep, nursing } = timers;
-  const first = useFirst(() =>
-    kind === 'sono' && sleep
-      ? { timer: sleep, result: finishSleep(sleep, Date.now(), timeZone, night) }
-      : null,
-  );
-  const firstNursing = useFirst(() =>
-    kind === 'peito' && nursing
-      ? { timer: nursing, result: finishNursing(nursing.data.segments, Date.now()) }
-      : null,
-  );
-  const common = { timeZone, birthAt, notice: REVIEW, deleteLabel: 'Descartar', onClose };
-  if (first?.result) {
-    const { timer, result } = first;
-    return (
-      <SleepForm
-        {...common}
-        night={night}
-        title="Conferir sono"
-        initial={{ type: 'sleep', note: null, ...result }}
-        id={timer.eventId}
-        others={sleepsOf(events, timers)}
-        onSave={(record) => actions.finishSleep(timer, record)}
-        onDelete={() => actions.discard('sleep', timer)}
-      />
-    );
-  }
-  if (firstNursing?.result) {
-    const { timer, result } = firstNursing;
-    return (
-      <NursingForm
-        {...common}
-        title="Conferir mamada"
-        initial={{ type: 'nursing', note: null, ...result }}
-        suggested={null}
-        onSave={(record) => actions.finishNursing(timer, record)}
-        onDelete={() => actions.discard('nursing', timer)}
-      />
-    );
-  }
-  return <Navigate to="/" replace />;
 }

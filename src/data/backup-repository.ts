@@ -1,6 +1,6 @@
 import {
+  collection,
   doc,
-  getDocFromServer,
   getDocsFromServer,
   orderBy,
   query,
@@ -12,7 +12,8 @@ import {
 import type { ExportedChild, RestorePlan } from '@/domain/backup/backup';
 import type { Child } from '@/domain/family/child';
 import { database, write } from './database';
-import { avatarRef, childRef, newChild, saveAvatar } from './family-repository';
+import { childRef, newChild, savePhoto } from './family-repository';
+import { milestonesRef, newMilestone, toMilestoneList } from './milestone-repository';
 import { eventsRef, stored, toEventList, type Place } from './record-repository';
 
 /** Lê tudo do servidor: a cópia do aparelho pode estar incompleta. */
@@ -20,27 +21,44 @@ export async function readEverything(familyId: string, children: readonly Child[
   let unreadable = 0;
   const result: ExportedChild[] = [];
   for (const { id, name, birthDate, dueDate, sexForCurves, sleepSettings } of children) {
-    const [events, avatar] = await Promise.all([
-      getDocsFromServer(query(eventsRef({ familyId, childId: id }), orderBy('startAt'))),
-      getDocFromServer(avatarRef(familyId, id)),
+    const place = { familyId, childId: id };
+    const [events, milestones, media] = await Promise.all([
+      getDocsFromServer(query(eventsRef(place), orderBy('startAt'))),
+      getDocsFromServer(milestonesRef(place)),
+      getDocsFromServer(collection(childRef(familyId, id), 'media')),
     ]);
     const list = toEventList(events);
-    unreadable += list.unreadable;
-    const photo: unknown = avatar.get('dataUrl');
+    const achieved = toMilestoneList(milestones);
+    unreadable += list.unreadable + achieved.unreadable;
+    const photos: Record<string, string> = {};
+    for (const document of media.docs) {
+      const dataUrl: unknown = document.get('dataUrl');
+      if (typeof dataUrl === 'string') photos[document.id] = dataUrl;
+    }
+    const { avatar = null, ...others } = photos;
     result.push({
       id,
       details: { name, birthDate, dueDate, sexForCurves },
       sleepSettings,
-      photo: typeof photo === 'string' ? photo : null,
+      photo: avatar,
       events: list.events,
+      milestones: achieved.milestones,
+      photos: others,
     });
   }
   return { children: result, unreadable };
 }
 
+/** Identificadores que já existem; os das conquistas levam `m-` na frente. */
 export async function readEventIds(place: Place): Promise<Set<string>> {
-  const { docs } = await getDocsFromServer(eventsRef(place));
-  return new Set(docs.map(({ id }) => id));
+  const [events, milestones] = await Promise.all([
+    getDocsFromServer(eventsRef(place)),
+    getDocsFromServer(milestonesRef(place)),
+  ]);
+  return new Set([
+    ...events.docs.map(({ id }) => id),
+    ...milestones.docs.map(({ id }) => `m-${id}`),
+  ]);
 }
 
 const BATCH = 200;
@@ -56,18 +74,28 @@ export async function restore(
   plans: readonly RestorePlan[],
   onProgress: (saved: number) => void,
 ) {
-  for (const { child, isNew, missing } of plans) {
+  for (const { child, isNew, missing, missingMilestones } of plans) {
+    const place = { familyId, childId: child.id };
     if (isNew) {
       const { sleepSettings } = child;
       const data = { ...newChild(uid, child.details), ...(sleepSettings && { sleepSettings }) };
       await write(setDoc(childRef(familyId, child.id), data));
-      if (child.photo) await saveAvatar(uid, familyId, child.id, child.photo);
+      if (child.photo) await savePhoto(uid, familyId, child.id, 'avatar', child.photo);
+    }
+    // As fotos vão antes: se parar no meio, repetir a restauração ainda encontra o que falta.
+    const names = [
+      ...missing.map(({ id }) => `e-${id}`),
+      ...missingMilestones.map(({ id }) => `m-${id}`),
+    ];
+    for (const name of names) {
+      const photo = child.photos[name];
+      if (photo) await savePhoto(uid, familyId, child.id, name, photo);
     }
     for (let start = 0; start < missing.length; start += BATCH) {
       const part = missing.slice(start, start + BATCH);
       const batch = writeBatch(database());
       for (const event of part) {
-        batch.set(doc(eventsRef({ familyId, childId: child.id }), event.id), {
+        batch.set(doc(eventsRef(place), event.id), {
           type: event.type,
           ...stored(event),
           timeZone,
@@ -80,6 +108,13 @@ export async function restore(
       }
       await write(batch.commit());
       onProgress(part.length);
+    }
+    if (missingMilestones.length > 0) {
+      const batch = writeBatch(database());
+      for (const { id, ...record } of missingMilestones)
+        batch.set(doc(milestonesRef(place), id), newMilestone(uid, record));
+      await write(batch.commit());
+      onProgress(missingMilestones.length);
     }
   }
 }

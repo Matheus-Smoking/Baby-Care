@@ -81,11 +81,12 @@ export function DataPage({ user, family, siblings, child }: DataPageProps) {
     return {
       exportedAt: formatDate(parsed.backup.exportedAt),
       invalid: parsed.invalid,
-      children: plans.map(({ child: item, isNew, missing }) => ({
+      children: plans.map(({ child: item, isNew, missing, missingMilestones }) => ({
         name: item.details.name,
         isNew,
-        missing: missing.length,
-        existing: item.events.length - missing.length,
+        missing: missing.length + missingMilestones.length,
+        existing:
+          item.events.length + item.milestones.length - missing.length - missingMilestones.length,
       })),
       run: (onProgress) => restore(uid, family.id, timeZone, plans, onProgress),
     };

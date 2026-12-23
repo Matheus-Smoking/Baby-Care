@@ -42,10 +42,14 @@ export interface DayTotals {
   nursingTime: number;
   bottles: number;
   bottleMl: number;
+  meals: number;
   changes: number;
   pee: number;
   poop: number;
 }
+
+/** Vezes em que se alimentou, de qualquer forma. */
+export const feedCount = ({ nursings, bottles, meals }: DayTotals) => nursings + bottles + meals;
 
 /** Minutos de sono são repartidos entre os dias; contagens pertencem ao dia em que começaram. */
 export function dayTotals(
@@ -63,6 +67,7 @@ export function dayTotals(
     nursingTime: 0,
     bottles: 0,
     bottleMl: 0,
+    meals: 0,
     changes: 0,
     pee: 0,
     poop: 0,
@@ -80,6 +85,9 @@ export function dayTotals(
       case 'bottle':
         totals.bottles += 1;
         totals.bottleMl += event.data.amountMl;
+        break;
+      case 'solids':
+        totals.meals += 1;
         break;
       case 'diaper':
         totals.changes += 1;

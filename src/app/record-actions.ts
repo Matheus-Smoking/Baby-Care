@@ -1,3 +1,4 @@
+import { removePhoto, savePhoto } from '@/data/family-repository';
 import {
   addRecord,
   deleteRecord,
@@ -13,6 +14,7 @@ import {
 import type {
   BabyEvent,
   BabyRecord,
+  EventType,
   NursingTimer,
   RecordOf,
   Side,
@@ -30,28 +32,85 @@ const NOT_SAVED =
 const MOVED = 'Não deu para desfazer: outro cronômetro já começou. O registro continua salvo.';
 const TAKEN = 'Outra pessoa da família já tinha iniciado. Mostrando o cronômetro dela.';
 
+const NEW_TYPES: readonly EventType[] = ['solids', 'measurement', 'temperature', 'medicine'];
+export const RULES_NEEDED =
+  'O banco recusou o registro. As regras novas do Firestore podem não ter sido publicadas.';
+
 /** Tudo o que se faz com registros, com aviso e desfazer. Reúne domínio, dados e mensagens. */
 export function recordActions(scope: RecordScope, save: Save, night: NightPeriod) {
   const { timeZone } = scope;
 
-  const saved = (record: BabyRecord) =>
-    civilDateAt(record.startAt, timeZone) < addDays(civilDateAt(Date.now(), timeZone), -1)
-      ? 'Salvo. Dias anteriores a ontem vão aparecer no histórico, em uma próxima versão.'
+  const saved = ({ startAt }: BabyRecord) => {
+    const today = civilDateAt(Date.now(), timeZone);
+    return civilDateAt(startAt, timeZone) < addDays(today, -1)
+      ? 'Registro salvo. Ele está no Histórico, na data dele.'
       : 'Registro salvo';
+  };
+  /** Tipos da versão 0.6 dependem das regras novas do banco. */
+  const refusedFor = ({ type }: BabyRecord) =>
+    NEW_TYPES.includes(type) ? { refused: RULES_NEEDED } : {};
+  const mealPhoto = (id: string) => `e-${id}`;
+  const photoSaved = (id: string, photo: string) =>
+    save(savePhoto(scope.uid, scope.familyId, scope.childId, mealPhoto(id), photo), {
+      refused: 'A foto não foi aceita. O registro continua sem ela.',
+    });
+  const photoRemoved = (id: string) =>
+    save(removePhoto(scope.familyId, scope.childId, mealPhoto(id)));
 
   return {
     add(record: BabyRecord) {
       const { id, saved: write } = addRecord(scope, record, Date.now());
-      save(write, { message: saved(record), undo: () => save(deleteRecord(scope, id)) });
+      save(write, {
+        message: saved(record),
+        undo: () => save(deleteRecord(scope, id)),
+        ...refusedFor(record),
+      });
     },
     update(event: BabyEvent, record: BabyRecord) {
-      save(updateRecord(scope, event.id, record), { message: saved(record) });
+      save(updateRecord(scope, event.id, record), {
+        message: saved(record),
+        ...refusedFor(record),
+      });
     },
     remove(event: BabyEvent) {
       save(deleteRecord(scope, event.id), {
         message: 'Registro excluído',
         undo: () => save(restoreRecord(scope, event)),
       });
+    },
+
+    addMeal(record: RecordOf<'solids'>, photo: string | null) {
+      const { id, saved: write } = addRecord(scope, record, Date.now());
+      if (photo) photoSaved(id, photo);
+      save(write, {
+        message: saved(record),
+        undo: () => {
+          save(deleteRecord(scope, id));
+          if (photo) photoRemoved(id);
+        },
+        ...refusedFor(record),
+      });
+    },
+    updateMeal(
+      { id }: BabyEvent<'solids'>,
+      record: RecordOf<'solids'>,
+      before: string | null,
+      photo: string | null,
+    ) {
+      if (photo && photo !== before) photoSaved(id, photo);
+      else if (!photo && before) photoRemoved(id);
+      save(updateRecord(scope, id, record), { message: saved(record), ...refusedFor(record) });
+    },
+    removeMeal(event: BabyEvent<'solids'>, photo: string | null) {
+      save(deleteRecord(scope, event.id), {
+        message: 'Registro excluído',
+        undo: () => {
+          const data = { ...event.data, photo: photo !== null };
+          save(restoreRecord(scope, { ...event, data }));
+          if (photo) photoSaved(event.id, photo);
+        },
+      });
+      if (event.data.photo) photoRemoved(event.id);
     },
 
     startSleep() {

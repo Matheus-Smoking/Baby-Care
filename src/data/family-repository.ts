@@ -42,8 +42,9 @@ export const familyRef = (familyId: string) => doc(database(), 'families', famil
 export const childrenRef = (familyId: string) =>
   collection(database(), 'families', familyId, 'children');
 export const childRef = (familyId: string, childId: string) => doc(childrenRef(familyId), childId);
-export const avatarRef = (familyId: string, childId: string) =>
-  doc(childRef(familyId, childId), 'media', 'avatar');
+/** `avatar`, `e-{registro}` ou `m-{conquista}`. */
+export const mediaRef = (familyId: string, childId: string, name: string) =>
+  doc(childRef(familyId, childId), 'media', name);
 export const userRef = (uid: string) => doc(database(), 'users', uid);
 
 export async function isEmailAllowed(email: string): Promise<boolean> {
@@ -107,14 +108,15 @@ export const observeChildren = (familyId: string, next: Next<Child[] | null>, fa
     fail,
   );
 
-export const observeAvatar = (
+export const observePhoto = (
   familyId: string,
   childId: string,
+  name: string,
   next: Next<string | null>,
   fail: Fail,
 ) =>
   onSnapshot(
-    avatarRef(familyId, childId),
+    mediaRef(familyId, childId, name),
     guarded(
       (snapshot: DocumentSnapshot) =>
         snapshot.exists() ? z.string().parse(snapshot.get('dataUrl')) : null,
@@ -210,14 +212,20 @@ export const updateSleepSettings = (
 export const selectChild = (uid: string, childId: string) =>
   write(updateDoc(userRef(uid), { activeChildId: childId, updatedAt: serverTimestamp() }));
 
-export const saveAvatar = (uid: string, familyId: string, childId: string, dataUrl: string) =>
+export const savePhoto = (
+  uid: string,
+  familyId: string,
+  childId: string,
+  name: string,
+  dataUrl: string,
+) =>
   write(
-    setDoc(avatarRef(familyId, childId), {
+    setDoc(mediaRef(familyId, childId, name), {
       dataUrl,
       updatedBy: uid,
       updatedAt: serverTimestamp(),
     }),
   );
 
-export const removeAvatar = (familyId: string, childId: string) =>
-  write(deleteDoc(avatarRef(familyId, childId)));
+export const removePhoto = (familyId: string, childId: string, name: string) =>
+  write(deleteDoc(mediaRef(familyId, childId, name)));
