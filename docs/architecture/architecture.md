@@ -52,7 +52,7 @@ users/{uid}                         aceite de privacidade, familyIds, activeFami
 families/{familyId}                 name, ownerId, members{uid: role}, timeZone
   children/{childId}                name, birthDate, dueDate?, sexForCurves?, sleepSettings
     events/{eventId}                registros (união por type)
-    timers/{kind}                   cronômetro ativo (ID fixo por tipo)
+    timers/{kind}                   cronômetro (ID fixo por tipo; `active` liga e desliga)
     milestones/{milestoneId}        achievedOn, note
     media/{mediaId}                 imagem pequena comprimida; `avatar` é a foto
 invites/{inviteId}                  familyId, email, role, expiresAt, usedBy?
@@ -75,6 +75,7 @@ invites/{inviteId}                  familyId, email, role, expiresAt, usedBy?
 
 **Decisões**
 - Instantes em UTC mais fuso IANA. `birthDate` é data civil (`AAAA-MM-DD`), nunca instante.
+- `startAt` e `endAt` do evento são `Timestamp`; instantes dentro de `data` são milissegundos.
 - Unidades canônicas inteiras (ml, g, mm). Conversão só na tela.
 - A noite pertence à **data em que começou**. Totais por dia civil repartem minutos; contagem não duplica.
 - Uma coleção `events` serve linha do tempo, filtros e exportação sem duplicar regras.
@@ -82,10 +83,18 @@ invites/{inviteId}                  familyId, email, role, expiresAt, usedBy?
 - Não armazenamos sobrenome, documento, endereço ou localização. Nome pode ser apelido.
 
 ### Cronômetros sem duplicidade
-`timers/sleep` tem ID fixo e guarda o `eventId` definitivo. Encerrar grava, em lote, o evento com esse ID e remove o cronômetro. Se dois cuidadores encerrarem ao mesmo tempo, ambos escrevem o mesmo documento. O lote funciona offline. Limitação aceita: dois inícios simultâneos offline ficam com a última gravação, e a interface avisa quando o início mudar.
+`timers/sleep` tem ID fixo e guarda o `eventId` definitivo, em formato gerado pelo Firestore. Encerrar grava o evento com esse ID e **depois** desliga o cronômetro (`active: false`), em gravações separadas.
+
+- **Por que separadas:** se outra pessoa já iniciou o próximo sono, o desligamento atrasado é recusado sem levar o registro junto.
+- **Encerramento duplo:** os dois aparelhos escrevem o mesmo documento. A autoria é de quem iniciou.
+- **Alteração atrasada:** toda gravação envia o `eventId`; se o cronômetro já é outro, as regras recusam.
+- **Registro recusado** (por exemplo, relógio adiantado): o cronômetro volta a contar. Se o app for fechado antes da resposta do servidor, isso não acontece e o registro se perde.
+- **Desfazer:** um lote apaga o registro e religa o cronômetro, tudo ou nada.
+- **Dados ilegíveis:** a tela continua e oferece descartar só aquele cronômetro.
+- **Dois inícios simultâneos:** vale o que chegar primeiro ao servidor; o outro aparelho recebe aviso.
 
 ### Leituras e cota
-Estimativa própria, com 30 registros por dia: a tela inicial observa 36 h de eventos (cerca de 45 documentos) e sonos de 14 dias (cerca de 100). Com 60 aberturas por dia na família, são perto de **9 mil leituras, ante 50 mil disponíveis**. Um mês de histórico custa cerca de 900 leituras. Assinaturas ficam compartilhadas durante a sessão. Se o consumo real passar de 50% da cota, avaliar documento-resumo diário; não antecipar essa complexidade.
+Estimativa própria, com 30 registros por dia: a tela inicial observa hoje e os dois dias anteriores (cerca de 90 documentos, com teto de 300) e na F4, sonos de 14 dias (cerca de 100). Com 60 aberturas por dia na família, são perto de **11 mil leituras, ante 50 mil disponíveis**. Um mês de histórico custa cerca de 900 leituras. Assinaturas ficam compartilhadas durante a sessão. Se o consumo real passar de 50% da cota, avaliar documento-resumo diário; não antecipar essa complexidade.
 
 Índice composto previsto: `events(type ASC, startAt DESC)`.
 
@@ -114,7 +123,11 @@ Estimativa própria, com 30 registros por dia: a tela inicial observa 36 h de ev
 | Convidar, remover, mudar papel | ✓ | ✗ | ✗ | ✗ |
 | Excluir criança ou família | ✓ | ✗ | ✗ | ✗ |
 
-As regras negam tudo por padrão e validam: associação à família, tipos e limites, campos permitidos, `createdBy` imutável, `updatedBy == request.auth.uid` e `updatedAt == request.time`.
+As regras negam tudo por padrão e validam: associação à família, tipos e limites, campos permitidos, `createdBy` e `type` imutáveis, `updatedBy == request.auth.uid` e `updatedAt == request.time`.
+
+Exceções de autoria: quem encerra o cronômetro de outra pessoa mantém o autor original; quem desfaz uma exclusão passa a ser o autor.
+
+As regras não percorrem listas nem mapas. O conteúdo de `segments` e `wakings` é conferido pelo aplicativo ao ler; um registro inválido é ignorado com aviso. Um editor da família também poderia gravar documentos grandes ou em excesso, risco aceito por serem pessoas de confiança.
 
 **Convite:** ID aleatório de 128 bits, vinculado a e-mail verificado, validade de 72 h e uso único. A entrada é um lote: marca o convite como usado e adiciona somente o próprio `uid`, com o papel do convite. `getAfter` garante que as duas gravações ocorram juntas. Convites não são listáveis por terceiros. O dono compartilha o link; o app não envia e-mail.
 
@@ -134,7 +147,7 @@ Método próprio, determinístico e versionado. Constantes abaixo são **heurís
 
 A qualidade será medida por *backtest* sem vazamento do futuro: erro absoluto médio e cobertura da faixa, comparados à tabela por idade. Se não superar a tabela, a interface usa a tabela. Previsões nunca são gravadas como registros.
 
-**Classificação soneca/noite:** pela sobreposição com o período noturno configurado e duração; o usuário pode corrigir, e a correção prevalece.
+**Classificação soneca/noite (F2):** pelo horário de início, no fuso da família; das 19h às 5h é noite. Heurística nossa, a refinar na F4. O usuário pode corrigir, e a correção prevalece.
 
 ## 7. Frontend
 
@@ -161,7 +174,7 @@ A qualidade será medida por *backtest* sem vazamento do futuro: erro absoluto m
 | ADR-03 | Rotas com hash | `404.html` | Robustez |
 | ADR-04 | Coleção única de eventos | Uma por categoria | Linha do tempo e exportação simples |
 | ADR-05 | Família como fronteira de acesso | Dados sob `users/{uid}` | Evita migração ao compartilhar |
-| ADR-06 | Cronômetro com ID fixo | Evento aberto | Idempotência offline |
+| ADR-06 | Cronômetro com ID fixo, desligado em vez de apagado | Evento aberto | Idempotência offline |
 | ADR-07 | Domínio determinístico | IA generativa | Testável, explicável, privado |
 | ADR-08 | Imagens pequenas no Firestore | Cloud Storage | Storage fora do Spark |
 | ADR-09 | Sem push em segundo plano no início | Servidor externo | Exige segredo e novo serviço |

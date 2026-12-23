@@ -2,7 +2,7 @@
 
 Aplicação web privada e gratuita para acompanhar sono, alimentação, fraldas, crescimento e rotina do bebê.
 
-> **Situação:** login com Google e perfil do bebê (F1) prontos. Registros do dia a dia **ainda não existem**. Veja o [status](docs/PROJECT_STATUS.md).
+> **Situação:** login, perfil do bebê e registros de sono, alimentação e fraldas (F2) prontos. Convite para a família e previsão de sono **ainda não existem**. Veja o [status](docs/PROJECT_STATUS.md).
 
 ## Documentos
 
@@ -46,7 +46,7 @@ Na primeira vez, rode `npx playwright install chromium`.
 
 ## Deploy
 
-Cada push na `master` roda o workflow [CI](.github/workflows/ci.yml) e, se tudo passar, publica em `https://matheus-smoking.github.io/Baby-Care/`. Pull requests só testam. O Pages precisa estar ligado: veja [SETUP.md](docs/SETUP.md#5-configurar-o-github). Google OAuth e banco também estão lá.
+Cada push na `master` roda o workflow [CI](.github/workflows/ci.yml) e, se tudo passar, publica em `https://matheus-smoking.github.io/Baby-Care/`. Pull requests e ramos `trabalho/**` só testam. O Pages precisa estar ligado: veja [SETUP.md](docs/SETUP.md#5-configurar-o-github). Google OAuth e banco também estão lá.
 
 ## Adicionar uma funcionalidade
 

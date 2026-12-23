@@ -14,8 +14,12 @@ description: "Tokens, componentes, linguagem visual e textos do Baby Care. Use a
 - Temas claro, escuro e **noite** (baixo brilho, sem branco puro).
 
 ## Componentes base
-Button, IconButton, Card, Sheet, Dialog, Field, Stepper, SegmentedControl, DateTimeField, Timer, DayRing, TimelineItem, StatTile, EmptyState, ErrorState, Skeleton, Toast, Checkbox, SyncStatus. Vitrine em `/#/componentes`.
+Button, IconButton, Card, Sheet, Dialog, Field, Stepper, SegmentedControl, DateTimeField, Timer, DayRing, TimelineItem, StatTile, EmptyState, ErrorState, Skeleton, Toast, FormSheet, Checkbox, SyncStatus. Vitrine em `/#/componentes`.
 Ainda não criado: ChartFrame (F5).
+
+- `FormSheet`: todo formulário de registro. Já trata aviso com "Salvar mesmo assim", toque duplo, saída sem salvar e exclusão.
+- `TimelineItem` com `onClick` vira botão; sem ele, é só leitura.
+- Modo noite (`setNightMode`) liga durante o sono noturno e não altera a preferência salva.
 
 ## Regras
 - Uma ação principal por tela.
