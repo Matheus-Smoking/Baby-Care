@@ -166,6 +166,7 @@ export function FamilyScreen(props: FamilyScreenProps) {
         <ManageMember
           name={memberName(family, managing)}
           role={family.members[managing]}
+          pendingInvites={invites.length > 0}
           onClose={() => setManaging(null)}
           onRole={(role) => props.onRole(managing, role)}
           onRemove={() => props.onRemove(managing)}
@@ -212,13 +213,15 @@ function OwnName({ current, onSave }: { current: string; onSave: (name: string) 
 interface ManageMemberProps {
   name: string;
   role: InviteRole;
+  pendingInvites: boolean;
   onClose: () => void;
   onRole: (role: InviteRole) => void;
   onRemove: () => void;
   onTransfer: () => void;
 }
 
-function ManageMember({ name, role, onClose, onRole, onRemove, onTransfer }: ManageMemberProps) {
+function ManageMember(props: ManageMemberProps) {
+  const { name, role, pendingInvites, onClose, onRole, onRemove, onTransfer } = props;
   const [confirming, setConfirming] = useState<'remove' | 'transfer' | null>(null);
   const finish = (action: () => void) => () => {
     action();
@@ -242,7 +245,7 @@ function ManageMember({ name, role, onClose, onRole, onRemove, onTransfer }: Man
         open={confirming === 'transfer'}
         onOpenChange={(open) => !open && setConfirming(null)}
         title={`Passar a responsabilidade para ${name}?`}
-        description="Essa pessoa passa a convidar, remover e apagar dados. Você vira cuidador e não consegue desfazer sozinho. Convites pendentes deixam de valer."
+        description="Essa pessoa passa a convidar, remover e apagar dados. Você vira cuidador e não consegue desfazer sozinho. Convites pendentes são cancelados. O Google vai pedir para você confirmar a conta."
         confirmLabel="Passar responsabilidade"
         onConfirm={finish(onTransfer)}
       />
@@ -250,7 +253,7 @@ function ManageMember({ name, role, onClose, onRole, onRemove, onTransfer }: Man
         open={confirming === 'remove'}
         onOpenChange={(open) => !open && setConfirming(null)}
         title={`Remover ${name}?`}
-        description="A pessoa perde o acesso na hora. Os registros que ela fez continuam. O que ela já viu ou baixou não pode ser apagado daqui."
+        description={`A pessoa perde o acesso na hora. Os registros que ela fez continuam. O que ela já viu ou baixou não pode ser apagado daqui.${pendingInvites ? ' Há convites pendentes: cancele o que for para ela, ou ela poderá voltar.' : ''}`}
         confirmLabel="Remover"
         onConfirm={finish(onRemove)}
       />

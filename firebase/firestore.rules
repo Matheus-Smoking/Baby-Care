@@ -39,7 +39,7 @@ service cloud.firestore {
     function isOwner(familyId) {
       return signedIn() && get(familyPath(familyId)).data.ownerId == request.auth.uid;
     }
-    // Apagar uma criança ou a família exige ter entrado de novo há pouco.
+    // Apagar uma criança ou a família, ou passar a responsabilidade, exige ter entrado há pouco.
     function recentLogin() {
       return request.auth.token.auth_time * 1000 > request.time.toMillis() - 600000;
     }
@@ -203,6 +203,7 @@ service cloud.firestore {
       function transfers() {
         let uid = request.auth.uid;
         return uid == resource.data.ownerId
+          && recentLogin()
           && !('deletingAt' in resource.data)
           && touches(['ownerId', 'members', 'updatedAt'])
           && next().ownerId != uid
@@ -269,6 +270,7 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time;
         // Marcada para exclusão, a criança não aceita mais alteração nem registro novo.
         allow update: if (isEditor(familyId) && validChild()
+            && !('deletingAt' in resource.data)
             && !changed().hasAny(['createdBy', 'createdAt']))
           || (isOwner(familyId) && recentLogin()
             && !('deletingAt' in resource.data)

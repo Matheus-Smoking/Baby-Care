@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import type { AuthUser } from '@/data/auth';
 import {
   cancelInvite,
@@ -11,7 +11,7 @@ import {
   transferOwnership,
 } from '@/data/member-repository';
 import type { Family } from '@/domain/family/family';
-import { invitePath, type Invite } from '@/domain/family/invite';
+import { invitePath, isExpired, type Invite } from '@/domain/family/invite';
 import { FamilyScreen } from '@/features/family/family-screen';
 import { useErasure } from './erasure';
 import { startOver } from './leave';
@@ -19,6 +19,8 @@ import { useMinute } from './use-now';
 import { useObserved, type Subscribe } from './use-observed';
 import { useOnline } from './use-online';
 import { useSave } from './use-save';
+
+const NONE: Invite[] = [];
 
 interface FamilyPageProps {
   user: AuthUser;
@@ -39,7 +41,12 @@ export function FamilyPage({ user, family, childId }: FamilyPageProps) {
       [family.id, isOwner],
     ),
   );
-  const list = invites.status === 'ready' ? invites.value : [];
+  const list = invites.status === 'ready' ? invites.value : NONE;
+  useEffect(() => {
+    // Convite vencido só serviria para guardar o e-mail de alguém.
+    for (const invite of list)
+      if (isExpired(invite, now)) cancelInvite(family.id, invite.id).catch(() => undefined);
+  }, [family.id, list, now]);
 
   return (
     <FamilyScreen
@@ -65,7 +72,12 @@ export function FamilyPage({ user, family, childId }: FamilyPageProps) {
         save(removeMember(family.id, member), { message: 'Pessoa removida da família' })
       }
       onTransfer={(member) =>
-        save(transferOwnership(family.id, uid, member), { message: 'Responsabilidade transferida' })
+        erase({
+          title: 'Passando a responsabilidade',
+          identity: true,
+          steps: [() => transferOwnership(family.id, uid, member, list)],
+          done: 'Responsabilidade transferida',
+        })
       }
       onLeave={() =>
         erase({

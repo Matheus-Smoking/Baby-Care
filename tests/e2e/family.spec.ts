@@ -59,6 +59,10 @@ async function confirmErasure(page: Page, label: string, email: string) {
   await expect(button(page, label)).toBeDisabled();
   await page.getByLabel(/^Digite APAGAR/).fill('apagar');
   await expectUsable(page);
+  await confirmAccount(page, label, email);
+}
+
+async function confirmAccount(page: Page, label: string, email: string) {
   const popupPromise = page.waitForEvent('popup');
   await button(page, label).click();
   const popup = await popupPromise;
@@ -71,14 +75,17 @@ test('convite: cuidadora entra, registra com autoria, vira leitora e é removida
   browser,
 }) => {
   test.slow();
-  const ownerEmail = await register(page);
-  // Família criada com o primeiro nome da conta de teste.
+  await register(page);
   await settings(page, 'Família e convites');
   await page.getByLabel('Seu nome para a família').fill('Pessoa');
   await button(page, 'Salvar nome').click();
   await expect(page.getByText('Pessoa (você)')).toBeVisible();
   const email = newEmail();
+  // Um novo convite para o mesmo e-mail substitui o anterior.
+  const replaced = await invite(page, email, 'Só acompanha');
   const link = await invite(page, email, 'Cuidador');
+  expect(link).not.toBe(replaced);
+  await expect(button(page, 'Cancelar convite')).toHaveCount(1);
   expect(link).toMatch(/#\/convite\/\w+\/[0-9a-f]{32}$/);
 
   const guest = await join(browser, link, email);
@@ -114,12 +121,11 @@ test('convite: cuidadora entra, registra com autoria, vira leitora e é removida
   await guest.context().close();
   await nav(page, 'Início');
   await expect(records(page)).toContainText('Xixi');
-  expect(ownerEmail).toContain('@');
 });
 
 test('transferir a responsabilidade e sair da família', async ({ page, browser }) => {
   test.slow();
-  await register(page);
+  const ownerEmail = await register(page);
   await settings(page, 'Família e convites');
   await page.getByLabel('Seu nome para a família').fill('Pessoa');
   await button(page, 'Salvar nome').click();
@@ -127,7 +133,7 @@ test('transferir a responsabilidade e sair da família', async ({ page, browser 
   const guest = await join(browser, await invite(page, email, 'Só acompanha'), email);
   await button(page, 'Gerenciar Convidada').click();
   await button(page, 'Tornar responsável').click();
-  await button(page, 'Passar responsabilidade').click();
+  await confirmAccount(page, 'Passar responsabilidade', ownerEmail);
   await expect(button(page, 'Convidar alguém')).toBeHidden();
   await expect(button(guest, 'Mamadeira')).toBeVisible();
 

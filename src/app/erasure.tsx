@@ -46,7 +46,7 @@ export function ErasureProvider({ children }: { children: ReactNode }) {
           await current.steps[next.current]?.((count) => setRemoved((n) => n + count));
       } catch (error) {
         console.warn('Exclusão interrompida:', error);
-        setFailure('Parou no meio. Confira a internet e continue: o que falta será apagado.');
+        setFailure('Parou no meio. Confira a internet e toque em Continuar para terminar.');
         return;
       }
       setJob(null);

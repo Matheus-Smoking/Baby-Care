@@ -698,8 +698,8 @@ describe('família, convites e exclusão', () => {
     await assertFails(join('bia', { noProfile: true }));
   });
 
-  const change = (uid: string, data: object) =>
-    updateDoc(doc(as(uid), 'families/f'), { updatedAt: now(), ...data });
+  const change = (uid: string, data: object, token = {}) =>
+    updateDoc(doc(as(uid, token), 'families/f'), { updatedAt: now(), ...data });
 
   test('dono muda papel e remove; removido perde acesso na hora', async () => {
     await assertSucceeds(change('ana', { 'members.vera': 'caregiver' }));
@@ -738,11 +738,12 @@ describe('família, convites e exclusão', () => {
   });
 
   test('propriedade só passa para um membro, e o antigo dono vira cuidador', async () => {
-    const give = (to: string, mine = 'caregiver') =>
-      change('ana', { ownerId: to, [`members.${to}`]: 'owner', 'members.ana': mine });
+    const give = (to: string, mine = 'caregiver', token: object = recent()) =>
+      change('ana', { ownerId: to, [`members.${to}`]: 'owner', 'members.ana': mine }, token);
+    await assertFails(give('caio', 'caregiver', old()));
     await assertFails(give('bia'));
     await assertFails(give('caio', 'owner'));
-    await assertFails(change('ana', { ownerId: 'caio' }));
+    await assertFails(change('ana', { ownerId: 'caio' }, recent()));
     await assertSucceeds(give('caio'));
     await assertFails(change('ana', { 'members.vera': 'caregiver' }));
     await assertSucceeds(change('caio', { 'members.vera': 'caregiver' }));
@@ -766,6 +767,13 @@ describe('família, convites e exclusão', () => {
     await assertSucceeds(leave('caio'));
     await assertFails(getDoc(doc(as('caio'), 'families/f')));
     await assertFails(leave('ana'));
+  });
+  test('membro sai mesmo com a exclusão da família parada no meio, sem conseguir cancelá-la', async () => {
+    await put('users/vera', profile({ familyIds: ['f'], activeFamilyId: 'f' }));
+    await patch('families/f', { deletingAt: now() });
+    await assertFails(change('vera', { deletingAt: deleteField() }));
+    await assertFails(change('ana', { deletingAt: deleteField() }, recent()));
+    await assertSucceeds(leave('vera'));
   });
   test('removido apaga o próprio perfil, e só o próprio', async () => {
     await put('users/bia', profile({ familyIds: ['f'], activeFamilyId: 'f' }));
@@ -811,6 +819,15 @@ describe('família, convites e exclusão', () => {
       updateDoc(doc(as('caio'), CHILD), { name: 'X', updatedBy: 'caio', updatedAt: now() }),
     );
     await assertFails(deleteDoc(doc(as('caio'), CHILD)));
+    for (const uid of ['caio', 'ana'])
+      for (const deletingAt of [deleteField(), now()])
+        await assertFails(
+          updateDoc(doc(as(uid, recent()), CHILD), {
+            deletingAt,
+            updatedBy: uid,
+            updatedAt: now(),
+          }),
+        );
     // Retomar mais tarde não pede novo login.
     const db = as('ana', old());
     await assertSucceeds(deleteDoc(doc(db, `${CHILD}/events/e`)));

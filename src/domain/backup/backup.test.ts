@@ -45,10 +45,14 @@ const parsed = (text: string) => {
   if (!result.ok) throw new Error(result.reason);
   return result;
 };
+interface BackupFile {
+  format: number;
+  children: [{ id: string; photo: string; events: [Record<string, unknown>] }];
+}
 /** Altera o arquivo como faria alguém com um editor de texto. */
-const tampered = (change: (file: Record<string, never>) => void) => {
-  const file = JSON.parse(toBackupFile(source([bottle(1)]), NOW)) as Record<string, never>;
-  change(file);
+const tampered = (change: (file: BackupFile, child: BackupFile['children'][0]) => void) => {
+  const file = JSON.parse(toBackupFile(source([bottle(1)]), NOW)) as BackupFile;
+  change(file, file.children[0]);
   return parseBackup(JSON.stringify(file), NOW);
 };
 
@@ -67,7 +71,11 @@ describe('backup', () => {
               id: id(900),
               details,
               photo: PHOTO,
-              events: events.map(({ createdBy: _createdBy, ...event }) => event),
+              events: events.map((event) => {
+                const { createdBy, ...rest } = event;
+                expect(createdBy).toBe('uid-secreto');
+                return rest;
+              }),
             },
           ]);
         },
@@ -84,11 +92,11 @@ describe('backup', () => {
     expect(parseBackup(text, NOW)).toEqual({ ok: false, reason: 'unreadable' }),
   );
   test('recusa versão mais nova e identificador que viraria outro caminho', () => {
-    expect(tampered((f) => Object.assign(f, { format: 2 }))).toEqual({
+    expect(tampered((file) => (file.format = 2))).toEqual({
       ok: false,
       reason: 'newer',
     });
-    expect(tampered((f) => Object.assign(f.children[0]!, { id: '../../outra' })).ok).toBe(false);
+    expect(tampered((_, child) => (child.id = '../../outra')).ok).toBe(false);
   });
   test.each([
     { amount: 9000 },
@@ -97,17 +105,14 @@ describe('backup', () => {
     { type: 'veneno' },
     { startAt: 'ontem' },
   ])('ignora e conta registro inválido: %j', (change) => {
-    const result = tampered((f) => {
-      const event = (f.children[0] as { events: Record<string, unknown>[] }).events[0]!;
+    const result = tampered((_, { events: [event] }) => {
       if ('amount' in change) event.data = { amountMl: change.amount, milk: 'formula' };
       else Object.assign(event, change);
     });
     expect(result).toMatchObject({ ok: true, invalid: 1, backup: { children: [{ events: [] }] } });
   });
   test('foto que não é JPEG é descartada', () => {
-    const result = tampered((f) =>
-      Object.assign(f.children[0]!, { photo: 'data:image/svg+xml;base64,AAAA' }),
-    );
+    const result = tampered((_, child) => (child.photo = 'data:image/svg+xml;base64,AAAA'));
     expect(result).toMatchObject({ backup: { children: [{ photo: null }] } });
   });
 

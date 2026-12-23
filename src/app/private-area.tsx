@@ -18,9 +18,9 @@ import {
   type Profile,
   type ProfileState,
 } from '@/data/family-repository';
-import { acceptInvite, deleteProfile, readInvite } from '@/data/member-repository';
+import { acceptInvite, deleteProfile, leaveFamily, readInvite } from '@/data/member-repository';
 import { isDenied } from '@/data/observe';
-import { eraseChild, eraseFamily } from '@/data/erasure';
+import { eraseChild, eraseFamily, type Progress } from '@/data/erasure';
 import type { Child } from '@/domain/family/child';
 import { canEdit, memberName, type Family } from '@/domain/family/family';
 import { isExpired } from '@/domain/family/invite';
@@ -41,7 +41,7 @@ import { HomeArea, useRecords } from './home-area';
 import { Shell } from './layout';
 import { accountSteps, leave, startOver } from './leave';
 import { ThemePicker } from './theme-picker';
-import { deviceTimeZone, useToday } from './use-now';
+import { deviceTimeZone, useMinute, useToday } from './use-now';
 import { useObserved, type Subscribe } from './use-observed';
 import { useOnline } from './use-online';
 import { useSave } from './use-save';
@@ -134,6 +134,7 @@ interface InvitedProps {
 function Invited({ user, familyId, inviteId, joining }: InvitedProps) {
   const save = useSave();
   const online = useOnline();
+  const now = useMinute();
   const invite = useObserved(
     useMemo(() => once(() => readInvite(familyId, inviteId)), [familyId, inviteId]),
   );
@@ -141,7 +142,7 @@ function Invited({ user, familyId, inviteId, joining }: InvitedProps) {
   if (invite.status === 'error') return <LoadError retry={invite.retry} />;
   return (
     <AcceptInviteScreen
-      invite={invite.value && !isExpired(invite.value, Date.now()) ? invite.value : null}
+      invite={invite.value && !isExpired(invite.value, now) ? invite.value : null}
       email={user.email}
       suggestedName={user.name.split(' ')[0] ?? ''}
       online={online}
@@ -251,34 +252,43 @@ function NoLongerMember({ user, retry }: { user: AuthUser; retry: () => void }) 
 function DeletingFamily({ user, family }: { user: AuthUser; family: Family }) {
   const erase = useErasure();
   const isOwner = family.ownerId === user.uid;
+  const exit = (progress: Progress) =>
+    isOwner ? eraseFamily(user.uid, family.id, progress) : leaveFamily(family.id, user.uid);
   return (
     <EmptyState
       icon={<Users size={32} />}
       title="Esta família está sendo apagada"
       action={
-        isOwner ? (
+        <div className="flex flex-col gap-2">
           <Button
             onClick={() =>
               erase({
-                title: 'Apagando a família',
+                title: isOwner ? 'Apagando a família' : 'Saindo da família',
                 identity: false,
-                steps: [
-                  (progress) => eraseFamily(user.uid, family.id, progress),
-                  () => startOver('#/'),
-                ],
+                steps: [exit, () => startOver('#/')],
               })
             }
           >
-            Continuar apagando
+            {isOwner ? 'Continuar apagando' : 'Sair da família'}
           </Button>
-        ) : (
-          <Button onClick={() => void leave()}>Sair da conta</Button>
-        )
+          <Button
+            variant="secondary"
+            onClick={() =>
+              erase({
+                title: 'Excluindo sua conta',
+                identity: true,
+                steps: [exit, ...accountSteps(user.email)],
+              })
+            }
+          >
+            {isOwner ? 'Apagar e excluir minha conta' : 'Sair e excluir minha conta'}
+          </Button>
+        </div>
       }
     >
       {isOwner
         ? 'A exclusão começou e não terminou. Continue para apagar o que falta.'
-        : 'Quem é responsável pediu a exclusão. Não dá mais para ver nem registrar nada.'}
+        : 'Quem é responsável pediu a exclusão. Não dá mais para registrar nada.'}
     </EmptyState>
   );
 }

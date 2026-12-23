@@ -59,7 +59,10 @@ interface NewInvite {
   childId: string;
 }
 
-/** Aproveita para apagar os vencidos: eles guardam e-mails sem necessidade. */
+/**
+ * Um convite por e-mail: o novo substitui o anterior, que poderia ter outro papel.
+ * Aproveita para apagar os vencidos, que guardam e-mails sem necessidade.
+ */
 export function createInvite(
   uid: string,
   family: Family,
@@ -83,7 +86,8 @@ export function createInvite(
   if (!family.names[uid])
     batch.update(familyRef(family.id), { [`names.${uid}`]: name, updatedAt: serverTimestamp() });
   for (const invite of current)
-    if (isExpired(invite, now)) batch.delete(doc(invitesRef(family.id), invite.id));
+    if (invite.email === email || isExpired(invite, now))
+      batch.delete(doc(invitesRef(family.id), invite.id));
   return { id, saved: write(batch.commit()) };
 }
 
@@ -136,15 +140,23 @@ const withoutMember = (uid: string) => ({
 export const removeMember = (familyId: string, uid: string) =>
   write(updateDoc(familyRef(familyId), withoutMember(uid)));
 
-export const transferOwnership = (familyId: string, from: string, to: string) =>
-  write(
-    updateDoc(familyRef(familyId), {
-      ownerId: to,
-      [`members.${to}`]: 'owner',
-      [`members.${from}`]: 'caregiver',
-      updatedAt: serverTimestamp(),
-    }),
-  );
+/** Os convites do antigo dono deixam de valer; sem utilidade, os e-mails são apagados. */
+export function transferOwnership(
+  familyId: string,
+  from: string,
+  to: string,
+  invites: readonly Invite[],
+) {
+  const batch = writeBatch(database());
+  batch.update(familyRef(familyId), {
+    ownerId: to,
+    [`members.${to}`]: 'owner',
+    [`members.${from}`]: 'caregiver',
+    updatedAt: serverTimestamp(),
+  });
+  for (const { id } of invites) batch.delete(doc(invitesRef(familyId), id));
+  return write(batch.commit());
+}
 
 /** Sai levando o próprio perfil. Os registros feitos ficam com a família. */
 export function leaveFamily(familyId: string, uid: string) {
