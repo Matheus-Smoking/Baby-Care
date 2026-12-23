@@ -1,5 +1,5 @@
 import { Baby, Droplets, Heart, Milk, Moon, Utensils } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { describe, plural } from '@/domain/events/describe';
 import type { BabyEvent, EventType } from '@/domain/events/event';
 import {
