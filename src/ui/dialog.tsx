@@ -1,7 +1,8 @@
 import * as Radix from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
-import { useRef, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Button, IconButton } from './button';
+import { TextField } from './field';
 
 interface SheetProps {
   open: boolean;
@@ -69,6 +70,50 @@ export function ConfirmDialog({ confirmLabel, onConfirm, ...sheet }: ConfirmDial
           Cancelar
         </Button>
       </div>
+    </Sheet>
+  );
+}
+
+const CONFIRM_WORD = 'APAGAR';
+
+/** Para o que não tem volta: exige digitar a palavra. */
+export function TypedConfirmDialog({ confirmLabel, onConfirm, ...sheet }: ConfirmDialogProps) {
+  const [typed, setTyped] = useState('');
+  const change = (open: boolean) => {
+    setTyped('');
+    sheet.onOpenChange(open);
+  };
+  return (
+    <Sheet {...sheet} onOpenChange={change}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (typed.trim().toUpperCase() !== CONFIRM_WORD) return;
+          change(false);
+          onConfirm();
+        }}
+      >
+        <TextField
+          label={`Digite ${CONFIRM_WORD} para confirmar`}
+          value={typed}
+          onChange={setTyped}
+          autoComplete="off"
+          autoCapitalize="characters"
+        />
+        <div className="flex flex-col gap-2">
+          <Button
+            type="submit"
+            variant="danger"
+            disabled={typed.trim().toUpperCase() !== CONFIRM_WORD}
+          >
+            {confirmLabel}
+          </Button>
+          <Button variant="secondary" onClick={() => change(false)}>
+            Cancelar
+          </Button>
+        </div>
+      </form>
     </Sheet>
   );
 }

@@ -1,3 +1,5 @@
+import { FirebaseError } from 'firebase/app';
+
 export type Next<T> = (value: T) => void;
 export type Fail = (error: Error) => void;
 
@@ -14,3 +16,7 @@ export const guarded =
     }
     next(value);
   };
+
+/** O servidor recusou: a pessoa não tem (ou não tem mais) acesso. */
+export const isDenied = (error: unknown) =>
+  error instanceof FirebaseError && error.code === 'permission-denied';

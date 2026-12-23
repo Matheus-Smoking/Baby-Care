@@ -21,12 +21,12 @@ export default defineConfig({
     { name: 'site-desktop', testMatch: 'site.spec.ts', use: { ...desktop, baseURL: SITE } },
     {
       name: 'app-celular',
-      testMatch: ['app.spec.ts', 'records.spec.ts'],
+      testMatch: ['app.spec.ts', 'records.spec.ts', 'family.spec.ts'],
       use: { ...phone, baseURL: APP },
     },
     {
       name: 'app-desktop',
-      testMatch: ['app.spec.ts', 'records.spec.ts'],
+      testMatch: ['app.spec.ts', 'records.spec.ts', 'family.spec.ts'],
       use: { ...desktop, baseURL: APP },
     },
   ],

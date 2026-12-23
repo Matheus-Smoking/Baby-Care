@@ -48,6 +48,8 @@ interface HomeScreenProps {
   nursingTimer: NursingTimer | null;
   /** Cronômetros em andamento, montados por quem conhece cada módulo. */
   running: ReactNode;
+  /** Quem registrou, quando há mais de uma pessoa na família. */
+  authorOf: ((uid: string) => string) | null;
   /** `null` para quem só acompanha. */
   actions: HomeActions | null;
 }
@@ -60,7 +62,7 @@ const looks: Record<EventType, { Icon: typeof Moon; tone: Tone }> = {
 };
 
 export function HomeScreen(props: HomeScreenProps) {
-  const { child, today, timeZone, avatar, events, unreadable, running, actions } = props;
+  const { child, today, timeZone, avatar, events, unreadable, running, actions, authorOf } = props;
   const corrected = correctedAgeOn(child, today);
   // O relógio do aparelho pode estar errado e apontar para antes do nascimento.
   const born = daysBetween(child.birthDate, today) >= 0;
@@ -97,14 +99,18 @@ export function HomeScreen(props: HomeScreenProps) {
         </p>
       )}
 
-      <DayList title="Hoje" date={today} {...{ timeZone, events, actions }}>
+      <DayList title="Hoje" date={today} {...{ timeZone, events, actions, authorOf }}>
         <EmptyState icon={<Baby size={32} />} title="Nenhum registro hoje">
           {actions
             ? 'Toque em um dos botões acima para começar.'
             : 'Quando a família registrar algo, aparece aqui.'}
         </EmptyState>
       </DayList>
-      <DayList title="Ontem" date={addDays(today, -1)} {...{ timeZone, events, actions }} />
+      <DayList
+        title="Ontem"
+        date={addDays(today, -1)}
+        {...{ timeZone, events, actions, authorOf }}
+      />
     </div>
   );
 }
@@ -287,14 +293,17 @@ function FeedEstimate({
   );
 }
 
-interface DayListProps extends Pick<HomeScreenProps, 'timeZone' | 'events' | 'actions'> {
+interface DayListProps extends Pick<
+  HomeScreenProps,
+  'timeZone' | 'events' | 'actions' | 'authorOf'
+> {
   title: string;
   date: CivilDate;
   /** O que mostrar no dia vazio; sem isto, a seção some. */
   children?: ReactNode;
 }
 
-function DayList({ title, date, timeZone, events, actions, children }: DayListProps) {
+function DayList({ title, date, timeZone, events, actions, authorOf, children }: DayListProps) {
   const items = useMemo(() => eventsOn(date, timeZone, events), [date, timeZone, events]);
   if (items.length === 0 && !children) return null;
   return (
@@ -306,12 +315,16 @@ function DayList({ title, date, timeZone, events, actions, children }: DayListPr
         <ul className="divide-y divide-line">
           {items.map((event) => {
             const { Icon, tone } = looks[event.type];
+            const { title: name, time, detail } = describe(event, timeZone);
+            const author = authorOf && `por ${authorOf(event.createdBy)}`;
             return (
               <TimelineItem
                 key={event.id}
                 icon={<Icon size={22} />}
                 tone={tone}
-                {...describe(event, timeZone)}
+                title={name}
+                time={time}
+                detail={[detail, author].filter(Boolean).join(' · ')}
                 onClick={actions ? () => actions.onOpen(event) : undefined}
               />
             );

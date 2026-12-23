@@ -11,6 +11,7 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import { app, useEmulators } from './firebase/app';
+import { startAppCheck } from './firebase/app-check';
 import { isSharedDevice } from './shared-device';
 
 // O cache do Firestore é um só por projeto, sem separar contas. Guardamos de quem ele é
@@ -40,6 +41,7 @@ export async function openDatabase(uid: string) {
   if (current) return;
   const owner = localStorage.getItem(OWNER_KEY);
   if (owner !== null && owner !== uid) await wipe(create());
+  await startAppCheck();
   current = create();
   if (!isSharedDevice()) localStorage.setItem(OWNER_KEY, uid);
   notePendingWrites();

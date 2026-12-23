@@ -19,6 +19,8 @@ export const childDetailsSchema = z.object({
 export type ChildDetails = z.infer<typeof childDetailsSchema>;
 export interface Child extends ChildDetails {
   id: string;
+  /** Exclusão começou e ainda não terminou. */
+  deleting: boolean;
 }
 
 export interface ChildDraft {

@@ -82,9 +82,11 @@ interface HomeAreaProps {
   avatar: ReactNode;
   editable: boolean;
   records: Records;
+  authorOf: ((uid: string) => string) | null;
 }
 
-export function HomeArea({ scope, child, today, avatar, editable, records }: HomeAreaProps) {
+export function HomeArea(props: HomeAreaProps) {
+  const { scope, child, today, avatar, editable, records, authorOf } = props;
   const { uid, familyId, childId, timeZone } = scope;
   const now = useMinute();
   const save = useSave();
@@ -200,6 +202,7 @@ export function HomeArea({ scope, child, today, avatar, editable, records }: Hom
         sleepTimer={sleep}
         nursingTimer={nursing}
         running={running}
+        authorOf={authorOf}
         actions={
           editable
             ? {

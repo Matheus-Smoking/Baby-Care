@@ -105,11 +105,13 @@ export function ChildScreen(props: ChildScreenProps) {
 }
 
 interface NewChildScreenProps {
+  /** Sem nenhuma criança não há para onde voltar. */
+  first?: boolean;
   today: CivilDate;
   onSubmit: (details: ChildDetails) => void;
 }
 
-export function NewChildScreen({ today, onSubmit }: NewChildScreenProps) {
+export function NewChildScreen({ first, today, onSubmit }: NewChildScreenProps) {
   const navigate = useNavigate();
   return (
     <div className="mx-auto flex max-w-md flex-col gap-6">
@@ -124,9 +126,11 @@ export function NewChildScreen({ today, onSubmit }: NewChildScreenProps) {
           }}
         />
       </Card>
-      <Button variant="ghost" onClick={() => void navigate('/bebe')}>
-        Cancelar
-      </Button>
+      {!first && (
+        <Button variant="ghost" onClick={() => void navigate('/bebe')}>
+          Cancelar
+        </Button>
+      )}
     </div>
   );
 }

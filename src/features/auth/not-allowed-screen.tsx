@@ -22,7 +22,8 @@ export function NotAllowedScreen({ email, onRetry, onSignOut }: NotAllowedScreen
         </div>
       }
     >
-      O Baby Care é privado. Peça a quem administra o aplicativo para liberar <b>{email}</b>.
+      O Baby Care é privado. Peça a quem já usa um convite para <b>{email}</b> e abra o link
+      recebido. Para criar uma nova família, peça a liberação a quem administra o aplicativo.
     </EmptyState>
   );
 }

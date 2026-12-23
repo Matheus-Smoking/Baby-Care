@@ -35,15 +35,15 @@ export interface RecordScope {
   childId: string;
   timeZone: string;
 }
-type Place = Pick<RecordScope, 'familyId' | 'childId'>;
+export type Place = Pick<RecordScope, 'familyId' | 'childId'>;
 
 /** Teto de leituras por abertura. São cerca de 30 registros por dia, em 3 dias. */
 const MAX_EVENTS = 300;
 
 const childPath = ({ familyId, childId }: Place) =>
   ['families', familyId, 'children', childId] as const;
-const eventsRef = (place: Place) => collection(database(), ...childPath(place), 'events');
-const timersRef = (place: Place) => collection(database(), ...childPath(place), 'timers');
+export const eventsRef = (place: Place) => collection(database(), ...childPath(place), 'events');
+export const timersRef = (place: Place) => collection(database(), ...childPath(place), 'timers');
 
 const millis = (value: unknown) =>
   value instanceof Timestamp ? Math.floor(value.toMillis()) : value;
@@ -65,7 +65,7 @@ export interface EventList {
   unreadable: number;
 }
 
-function toEventList(snapshot: QuerySnapshot): EventList {
+export function toEventList(snapshot: QuerySnapshot): EventList {
   const events: BabyEvent[] = [];
   let unreadable = 0;
   for (const document of snapshot.docs) {
@@ -133,7 +133,7 @@ export const observeTimers = (place: Place, next: Next<Timers>, fail: Fail) =>
 
 const audit = (uid: string) => ({ updatedBy: uid, updatedAt: serverTimestamp() });
 
-const stored = ({ startAt, endAt, note, data }: BabyRecord) => ({
+export const stored = ({ startAt, endAt, note, data }: BabyRecord) => ({
   startAt: Timestamp.fromMillis(startAt),
   endAt: endAt === null ? null : Timestamp.fromMillis(endAt),
   note,

@@ -95,3 +95,29 @@ export async function breakTimer(page: Page) {
   });
   expect(response.ok).toBe(true);
 }
+
+type Fields = Record<string, { stringValue?: string; timestampValue?: string }>;
+const admin = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
+
+/** Lê sem passar pelas regras. `null` se o documento não existe. */
+export async function adminGet(path: string) {
+  const response = await fetch(`${FIRESTORE}/${path}`, { headers: admin });
+  if (response.status === 404) return null;
+  expect(response.ok).toBe(true);
+  return (await response.json()) as { fields: Fields };
+}
+
+/** Simula uma mudança que ficou pela metade em outro aparelho. */
+export async function adminPatchFamily(page: Page, fields: Fields) {
+  const uid = await page.evaluate(() => localStorage.getItem('baby-care:cache-owner'));
+  const familyId = (await adminGet(`users/${uid}`))?.fields.activeFamilyId?.stringValue;
+  const mask = Object.keys(fields)
+    .map((name) => `updateMask.fieldPaths=${name}`)
+    .join('&');
+  const response = await fetch(`${FIRESTORE}/families/${familyId}?${mask}`, {
+    method: 'PATCH',
+    headers: admin,
+    body: JSON.stringify({ fields }),
+  });
+  expect(response.ok).toBe(true);
+}

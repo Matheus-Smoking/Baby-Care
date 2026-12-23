@@ -18,18 +18,18 @@ const REQUIRED = {
 const EMULATORS = ' http://127.0.0.1:9099 http://127.0.0.1:8080';
 
 /** O GitHub Pages não permite cabeçalhos próprios, então a CSP vai em <meta>, só no build. */
-const csp = (authDomain: string, emulators: string) =>
+const csp = (authDomain: string, emulators: string, appCheck: boolean) =>
   [
     "default-src 'self'",
     // O login do Firebase carrega o script de comunicação com o popup do Google.
-    "script-src 'self' https://apis.google.com",
+    `script-src 'self' https://apis.google.com${appCheck ? ' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/' : ''}`,
     // Radix injeta uma folha de estilo ao travar a rolagem atrás dos painéis.
     "style-src 'self' 'unsafe-inline'",
     // O Firestore testa a conexão com esta imagem de 1 pixel do Google.
     "img-src 'self' data: https://www.google.com/images/cleardot.gif",
     "font-src 'self'",
-    `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://apis.google.com${emulators}`,
-    `frame-src https://${authDomain}${emulators}`,
+    `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://apis.google.com${appCheck ? ' https://content-firebaseappcheck.googleapis.com https://www.google.com/recaptcha/' : ''}${emulators}`,
+    `frame-src https://${authDomain}${appCheck ? ' https://www.google.com/recaptcha/' : ''}${emulators}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -57,6 +57,10 @@ export default defineConfig(({ command, mode }) => {
       `Variáveis do Firebase ausentes ou inválidas: ${missing.join(', ')}. Veja docs/SETUP.md.`,
     );
   }
+  const recaptcha = env.VITE_RECAPTCHA_SITE_KEY ?? '';
+  if (recaptcha && !/^[\w-]{40}$/.test(recaptcha)) {
+    throw new Error('VITE_RECAPTCHA_SITE_KEY inválida. Veja docs/SETUP.md.');
+  }
   const emulators = env.VITE_EMULATORS === 'true';
   if (emulators && mode === 'production') throw new Error('Emulador não pode ir para produção.');
   if (emulators && !env.VITE_FIREBASE_PROJECT_ID?.startsWith('demo-')) {
@@ -73,7 +77,9 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       react(),
       tailwindcss(),
-      cspPlugin(csp(env.VITE_FIREBASE_AUTH_DOMAIN ?? '', emulators ? EMULATORS : '')),
+      cspPlugin(
+        csp(env.VITE_FIREBASE_AUTH_DOMAIN ?? '', emulators ? EMULATORS : '', recaptcha !== ''),
+      ),
       VitePWA({
         registerType: 'prompt',
         injectRegister: false,

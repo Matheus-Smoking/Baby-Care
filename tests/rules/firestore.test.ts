@@ -43,6 +43,7 @@ const family = (uid: string, extra = {}) => ({
   name: 'Família',
   ownerId: uid,
   members: { [uid]: 'owner' },
+  names: { [uid]: 'Pessoa' },
   timeZone: 'America/Sao_Paulo',
   createdAt: now(),
   updatedAt: now(),
@@ -159,7 +160,7 @@ describe('liberação e cadastro', () => {
     const batch = writeBatch(db);
     batch.set(doc(db, 'families/outra'), family('ana'));
     batch.set(doc(db, 'families/outra/children/c'), child('ana'));
-    batch.update(doc(db, 'users/ana'), { activeFamilyId: 'outra', updatedAt: now() });
+    batch.set(doc(db, 'users/ana'), profile({ familyIds: ['outra'], activeFamilyId: 'outra' }));
     await assertFails(batch.commit());
   });
 
@@ -214,7 +215,9 @@ describe('isolamento entre famílias', () => {
         .set(profile() as Record<string, unknown>),
     );
     const db = as('intruso');
-    await updateDoc(doc(db, 'users/intruso'), { activeFamilyId: 'f', updatedAt: now() });
+    await assertFails(
+      updateDoc(doc(db, 'users/intruso'), { activeFamilyId: 'f', updatedAt: now() }),
+    );
     await assertFails(getDoc(doc(db, 'families/f/children/c')));
   });
 });
@@ -250,7 +253,7 @@ describe('papéis', () => {
     await assertFails(getDoc(doc(as('caio'), 'families/f/children/c')));
     await assertFails(rename('caio'));
   });
-  test('criança e família ainda não podem ser excluídas pelo app', async () => {
+  test('criança e família não são excluídas sem a marca de exclusão', async () => {
     await assertFails(deleteDoc(doc(as('ana'), 'families/f/children/c')));
     await assertFails(deleteDoc(doc(as('ana'), 'families/f')));
   });
@@ -546,4 +549,306 @@ test('perfil só muda a seleção; o aceite é imutável', async () => {
 test('coleção desconhecida é negada', async () => {
   await assertFails(getDoc(doc(as('ana'), 'qualquer/x')));
   await assertFails(setDoc(doc(as('ana'), 'qualquer/x'), { a: 1 }));
+});
+
+describe('família, convites e exclusão', () => {
+  const ID = 'a'.repeat(32);
+  const INVITE = `families/f/invites/${ID}`;
+  const hours = (n: number) => Timestamp.fromMillis(Date.now() - n * 3_600_000);
+  const recent = () => ({ auth_time: Math.floor(Date.now() / 1000) - 30 });
+  const old = () => ({ auth_time: Math.floor(Date.now() / 1000) - 3600 });
+  const invite = (extra = {}) => ({
+    email: 'bia@example.com',
+    role: 'viewer',
+    childId: 'c',
+    invitedBy: 'ana',
+    invitedByName: 'Ana',
+    createdAt: now(),
+    schemaVersion: 1,
+    ...extra,
+  });
+  const put = (path: string, data: object) =>
+    env.withSecurityRulesDisabled((c) =>
+      setDoc(doc(c.firestore() as unknown as Firestore, path), data),
+    );
+  const patch = (path: string, data: object) =>
+    env.withSecurityRulesDisabled((c) =>
+      updateDoc(doc(c.firestore() as unknown as Firestore, path), data),
+    );
+
+  /** Lote que o aplicativo envia ao aceitar. */
+  const join = (
+    uid: string,
+    {
+      role = 'viewer',
+      token = {},
+      family: extra = {},
+      keepInvite = false,
+      noProfile = false,
+      id = ID,
+    }: {
+      role?: string;
+      token?: object;
+      family?: object;
+      keepInvite?: boolean;
+      noProfile?: boolean;
+      id?: string;
+    } = {},
+  ) => {
+    const db = as(uid, token);
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'families/f'), {
+      [`members.${uid}`]: role,
+      [`names.${uid}`]: 'Bia',
+      joinedWith: id,
+      updatedAt: now(),
+      ...extra,
+    });
+    if (!noProfile)
+      batch.set(doc(db, `users/${uid}`), profile({ familyIds: ['f'], activeFamilyId: 'f' }));
+    if (!keepInvite) batch.delete(doc(db, `families/f/invites/${id}`));
+    return batch.commit();
+  };
+
+  test('só o dono cria, lista e cancela convites', async () => {
+    await assertSucceeds(setDoc(doc(as('ana'), INVITE), invite()));
+    await assertSucceeds(getDocs(collection(as('ana'), 'families/f/invites')));
+    for (const uid of ['caio', 'vera', 'intruso']) {
+      const other = `families/f/invites/${'b'.repeat(32)}`;
+      await assertFails(setDoc(doc(as(uid), other), invite({ invitedBy: uid })));
+      await assertFails(getDocs(collection(as(uid), 'families/f/invites')));
+      await assertFails(getDoc(doc(as(uid), INVITE)));
+      await assertFails(deleteDoc(doc(as(uid), INVITE)));
+    }
+    await assertFails(updateDoc(doc(as('ana'), INVITE), { role: 'caregiver' }));
+    await assertSucceeds(deleteDoc(doc(as('ana'), INVITE)));
+  });
+
+  test.each([
+    { role: 'owner' },
+    { email: 'Bia@example.com' },
+    { email: 'sem-arroba' },
+    { invitedBy: 'caio' },
+    { createdAt: hours(-24) },
+    { invitedByName: '' },
+    { extra: 1 },
+  ])('convite com %j é recusado', (extra) =>
+    assertFails(setDoc(doc(as('ana'), INVITE), invite(extra))),
+  );
+  test('convite com identificador previsível é recusado', () =>
+    assertFails(setDoc(doc(as('ana'), 'families/f/invites/1'), invite())));
+
+  test('convidado lê, entra com o papel do convite e passa a ver a criança', async () => {
+    await put(INVITE, invite());
+    await assertFails(getDoc(doc(as('bia'), 'families/f/children/c')));
+    await assertSucceeds(getDoc(doc(as('bia', { email: 'Bia@Example.com' }), INVITE)));
+    await assertSucceeds(join('bia'));
+    await assertSucceeds(getDoc(doc(as('bia'), 'families/f/children/c')));
+    await assertFails(
+      updateDoc(doc(as('bia'), 'families/f/children/c'), {
+        name: 'X',
+        updatedBy: 'bia',
+        updatedAt: now(),
+      }),
+    );
+  });
+
+  test('convite só serve uma vez', async () => {
+    await put(INVITE, invite());
+    await assertSucceeds(join('bia'));
+    await assertFails(join('outra', { token: { email: 'bia@example.com' } }));
+  });
+  test('dois usos ao mesmo tempo: só um passa', async () => {
+    await put(INVITE, invite());
+    const results = await Promise.allSettled([
+      join('bia'),
+      join('outra', { token: { email: 'bia@example.com' } }),
+    ]);
+    expect(results.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
+  });
+
+  test('entrar é recusado fora do combinado', async () => {
+    await put(INVITE, invite());
+    await assertFails(join('intruso'));
+    await assertFails(join('bia', { role: 'caregiver' }));
+    await assertFails(join('bia', { role: 'owner' }));
+    await assertFails(join('bia', { keepInvite: true }));
+    await assertFails(join('bia', { noProfile: true }));
+    await assertFails(join('bia', { id: 'b'.repeat(32) }));
+    await assertFails(join('bia', { token: { email_verified: false } }));
+    await assertFails(join('bia', { family: { ownerId: 'bia' } }));
+    await assertFails(join('bia', { family: { 'members.cumplice': 'caregiver' } }));
+    await assertFails(join('bia', { family: { 'members.caio': 'viewer' } }));
+    await assertFails(join('bia', { family: { 'names.ana': 'Outra' } }));
+    await assertSucceeds(join('bia'));
+  });
+  test('convite vencido, de ex-dono ou de família em exclusão não vale', async () => {
+    await put(INVITE, invite({ createdAt: hours(73) }));
+    await assertFails(join('bia'));
+    await put(INVITE, invite({ invitedBy: 'caio' }));
+    await assertFails(join('bia'));
+    await put(INVITE, invite({ createdAt: hours(71) }));
+    await patch('families/f', { deletingAt: now() });
+    await assertFails(join('bia'));
+  });
+  test('quem já tem família não entra em outra', async () => {
+    await put(INVITE, invite());
+    await put('users/bia', profile());
+    await assertFails(join('bia'));
+    await assertFails(join('bia', { noProfile: true }));
+  });
+
+  const change = (uid: string, data: object) =>
+    updateDoc(doc(as(uid), 'families/f'), { updatedAt: now(), ...data });
+
+  test('dono muda papel e remove; removido perde acesso na hora', async () => {
+    await assertSucceeds(change('ana', { 'members.vera': 'caregiver' }));
+    await patch('families/f', { 'names.caio': 'Caio' });
+    await assertFails(change('ana', { 'members.caio': deleteField() }));
+    await assertSucceeds(
+      change('ana', { 'members.caio': deleteField(), 'names.caio': deleteField() }),
+    );
+    await assertFails(getDoc(doc(as('caio'), 'families/f')));
+    await assertFails(getDocs(collection(as('caio'), 'families/f/children')));
+  });
+  test('dono não inclui sem convite, não cria outro dono nem fica sem dono', async () => {
+    await assertFails(change('ana', { 'members.bia': 'viewer' }));
+    await assertFails(change('ana', { 'members.caio': 'owner' }));
+    await assertFails(change('ana', { 'members.caio': 'admin' }));
+    await assertFails(change('ana', { 'members.ana': 'viewer' }));
+    await assertFails(change('ana', { 'members.ana': deleteField(), 'names.ana': deleteField() }));
+    await assertFails(change('ana', { 'members.caio': 'viewer', 'members.vera': 'caregiver' }));
+    await assertFails(change('ana', { 'names.vera': 'Apelido' }));
+    await assertFails(change('ana', { timeZone: 'UTC' }));
+  });
+  test('cuidador e leitor não gerenciam ninguém', async () => {
+    for (const uid of ['caio', 'vera', 'intruso']) {
+      await assertFails(change(uid, { 'members.vera': 'caregiver' }));
+      const other = uid === 'caio' ? 'vera' : 'caio';
+      await assertFails(change(uid, { [`members.${other}`]: deleteField() }));
+      await assertFails(change(uid, { ownerId: uid, [`members.${uid}`]: 'owner' }));
+      await assertFails(change(uid, { deletingAt: now() }));
+    }
+  });
+  test('cada um muda só o próprio nome', async () => {
+    await assertSucceeds(change('vera', { 'names.vera': 'Vera' }));
+    await assertFails(change('vera', { 'names.caio': 'X' }));
+    await assertFails(change('vera', { 'names.vera': 'a'.repeat(41) }));
+    await assertFails(change('intruso', { 'names.intruso': 'X' }));
+  });
+
+  test('propriedade só passa para um membro, e o antigo dono vira cuidador', async () => {
+    const give = (to: string, mine = 'caregiver') =>
+      change('ana', { ownerId: to, [`members.${to}`]: 'owner', 'members.ana': mine });
+    await assertFails(give('bia'));
+    await assertFails(give('caio', 'owner'));
+    await assertFails(change('ana', { ownerId: 'caio' }));
+    await assertSucceeds(give('caio'));
+    await assertFails(change('ana', { 'members.vera': 'caregiver' }));
+    await assertSucceeds(change('caio', { 'members.vera': 'caregiver' }));
+  });
+
+  const leave = (uid: string, keepProfile = false) => {
+    const db = as(uid);
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'families/f'), {
+      [`members.${uid}`]: deleteField(),
+      [`names.${uid}`]: deleteField(),
+      updatedAt: now(),
+    });
+    if (!keepProfile) batch.delete(doc(db, `users/${uid}`));
+    return batch.commit();
+  };
+  test('membro sai levando o próprio perfil; dono não sai', async () => {
+    await put('users/caio', profile({ familyIds: ['f'], activeFamilyId: 'f' }));
+    await assertFails(deleteDoc(doc(as('caio'), 'users/caio')));
+    await assertFails(leave('caio', true));
+    await assertSucceeds(leave('caio'));
+    await assertFails(getDoc(doc(as('caio'), 'families/f')));
+    await assertFails(leave('ana'));
+  });
+  test('removido apaga o próprio perfil, e só o próprio', async () => {
+    await put('users/bia', profile({ familyIds: ['f'], activeFamilyId: 'f' }));
+    await assertFails(deleteDoc(doc(as('caio'), 'users/bia')));
+    await assertSucceeds(deleteDoc(doc(as('bia'), 'users/bia')));
+  });
+  test('cada um apaga só a própria liberação', async () => {
+    await assertFails(deleteDoc(doc(as('caio'), 'access/ana@example.com')));
+    await assertSucceeds(deleteDoc(doc(as('ana'), 'access/ana@example.com')));
+  });
+
+  const CHILD = 'families/f/children/c';
+  const markChild = (uid: string, token: object) =>
+    updateDoc(doc(as(uid, token), CHILD), {
+      deletingAt: now(),
+      updatedBy: uid,
+      updatedAt: now(),
+    });
+  const bottle = (uid: string) => ({
+    type: 'bottle',
+    startAt: hours(1),
+    endAt: null,
+    timeZone: 'America/Sao_Paulo',
+    note: null,
+    data: { amountMl: 90, milk: 'formula' },
+    createdBy: uid,
+    createdAt: now(),
+    updatedBy: uid,
+    updatedAt: now(),
+    schemaVersion: 1,
+  });
+
+  test('apagar criança: só o dono, com login recente, e nada novo entra depois', async () => {
+    await put(`${CHILD}/events/e`, bottle('caio'));
+    await put(`${CHILD}/timers/sleep`, { active: false });
+    await assertFails(markChild('caio', recent()));
+    await assertFails(markChild('ana', old()));
+    await assertFails(deleteDoc(doc(as('ana', recent()), `${CHILD}/timers/sleep`)));
+    await assertSucceeds(markChild('ana', recent()));
+    await assertFails(setDoc(doc(as('caio'), `${CHILD}/events/novo`), bottle('caio')));
+    await assertFails(setDoc(doc(as('caio'), `${CHILD}/media/avatar`), avatar('caio')));
+    await assertFails(
+      updateDoc(doc(as('caio'), CHILD), { name: 'X', updatedBy: 'caio', updatedAt: now() }),
+    );
+    await assertFails(deleteDoc(doc(as('caio'), CHILD)));
+    // Retomar mais tarde não pede novo login.
+    const db = as('ana', old());
+    await assertSucceeds(deleteDoc(doc(db, `${CHILD}/events/e`)));
+    await assertSucceeds(deleteDoc(doc(db, `${CHILD}/timers/sleep`)));
+    await assertSucceeds(deleteDoc(doc(db, `${CHILD}/media/avatar`)));
+    await assertSucceeds(deleteDoc(doc(db, CHILD)));
+  });
+
+  test('apagar família: trava os outros, limpa tudo e leva o perfil do dono', async () => {
+    await put(`${CHILD}/events/e`, bottle('caio'));
+    await put(INVITE, invite());
+    await assertFails(deleteDoc(doc(as('ana', recent()), 'families/f')));
+    const mark = (token: object) =>
+      updateDoc(doc(as('ana', token), 'families/f'), { deletingAt: now(), updatedAt: now() });
+    await assertFails(mark(old()));
+    await assertSucceeds(mark(recent()));
+    await assertFails(setDoc(doc(as('caio'), `${CHILD}/events/novo`), bottle('caio')));
+    await assertFails(setDoc(doc(as('ana'), 'families/f/children/n'), child('ana')));
+    const db = as('ana', old());
+    for (const path of [`${CHILD}/events/e`, `${CHILD}/media/avatar`, CHILD, INVITE])
+      await assertSucceeds(deleteDoc(doc(db, path)));
+    await assertFails(deleteDoc(doc(as('caio'), 'families/f')));
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'families/f'));
+    batch.delete(doc(db, 'users/ana'));
+    await assertSucceeds(batch.commit());
+  });
+
+  test('lote de 300 exclusões cabe no limite de consultas das regras', async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore() as unknown as Firestore;
+      const batch = writeBatch(db);
+      for (let i = 0; i < 300; i++) batch.set(doc(db, `${CHILD}/events/e${i}`), bottle('caio'));
+      await batch.commit();
+    });
+    const db = as('ana');
+    const batch = writeBatch(db);
+    for (let i = 0; i < 300; i++) batch.delete(doc(db, `${CHILD}/events/e${i}`));
+    await assertSucceeds(batch.commit());
+  });
 });

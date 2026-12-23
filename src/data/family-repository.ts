@@ -16,7 +16,7 @@ import {
 } from 'firebase/firestore';
 import { z } from 'zod';
 import { childDetailsSchema, type Child, type ChildDetails } from '@/domain/family/child';
-import { familySchema, type Family } from '@/domain/family/family';
+import { cleanMemberName, familySchema, roleLabels, type Family } from '@/domain/family/family';
 import { database, write } from './database';
 import { guarded, type Fail, type Next } from './observe';
 
@@ -37,12 +37,13 @@ export type ProfileState =
   | { kind: 'creating' }
   | { kind: 'ready'; profile: Profile };
 
-const familyRef = (familyId: string) => doc(database(), 'families', familyId);
-const childrenRef = (familyId: string) => collection(database(), 'families', familyId, 'children');
-const childRef = (familyId: string, childId: string) => doc(childrenRef(familyId), childId);
-const avatarRef = (familyId: string, childId: string) =>
+export const familyRef = (familyId: string) => doc(database(), 'families', familyId);
+export const childrenRef = (familyId: string) =>
+  collection(database(), 'families', familyId, 'children');
+export const childRef = (familyId: string, childId: string) => doc(childrenRef(familyId), childId);
+export const avatarRef = (familyId: string, childId: string) =>
   doc(childRef(familyId, childId), 'media', 'avatar');
-const userRef = (uid: string) => doc(database(), 'users', uid);
+export const userRef = (uid: string) => doc(database(), 'users', uid);
 
 export async function isEmailAllowed(email: string): Promise<boolean> {
   const snapshot = await getDocFromServer(doc(database(), 'access', email.toLowerCase()));
@@ -70,19 +71,30 @@ export const observeFamily = (familyId: string, next: Next<Family>, fail: Fail) 
   onSnapshot(
     familyRef(familyId),
     guarded(
-      (snapshot: DocumentSnapshot) => ({ id: snapshot.id, ...familySchema.parse(snapshot.data()) }),
+      (snapshot: DocumentSnapshot) => {
+        const data = snapshot.data() ?? {};
+        return { id: snapshot.id, ...familySchema.parse(data), deleting: 'deletingAt' in data };
+      },
       next,
       fail,
     ),
     fail,
   );
 
-export const observeChildren = (familyId: string, next: Next<Child[]>, fail: Fail) =>
+/** `null`: nada no aparelho e o servidor ainda não respondeu. */
+export const observeChildren = (familyId: string, next: Next<Child[] | null>, fail: Fail) =>
   onSnapshot(
     query(childrenRef(familyId), orderBy('birthDate')),
+    { includeMetadataChanges: true },
     guarded(
       (snapshot: QuerySnapshot) =>
-        snapshot.docs.map((d) => ({ id: d.id, ...childDetailsSchema.parse(d.data()) })),
+        snapshot.empty && snapshot.metadata.fromCache
+          ? null
+          : snapshot.docs.map((d) => ({
+              id: d.id,
+              ...childDetailsSchema.parse(d.data()),
+              deleting: 'deletingAt' in d.data(),
+            })),
       next,
       fail,
     ),
@@ -106,7 +118,7 @@ export const observeAvatar = (
     fail,
   );
 
-const newChild = (uid: string, details: ChildDetails): DocumentData => ({
+export const newChild = (uid: string, details: ChildDetails): DocumentData => ({
   ...details,
   createdBy: uid,
   createdAt: serverTimestamp(),
@@ -115,8 +127,24 @@ const newChild = (uid: string, details: ChildDetails): DocumentData => ({
   schemaVersion: 1,
 });
 
+export const newProfile = (familyId: string, childId: string): DocumentData => ({
+  familyIds: [familyId],
+  activeFamilyId: familyId,
+  activeChildId: childId,
+  privacyVersion: PRIVACY_VERSION,
+  privacyAcceptedAt: serverTimestamp(),
+  createdAt: serverTimestamp(),
+  updatedAt: serverTimestamp(),
+  schemaVersion: 1,
+});
+
 /** Família, criança e perfil nascem juntos: ou tudo, ou nada. */
-export function createFamily(uid: string, details: ChildDetails, timeZone: string) {
+export function createFamily(
+  uid: string,
+  personName: string,
+  details: ChildDetails,
+  timeZone: string,
+) {
   const db = database();
   const family = doc(collection(db, 'families'));
   const child = doc(childrenRef(family.id));
@@ -125,22 +153,14 @@ export function createFamily(uid: string, details: ChildDetails, timeZone: strin
     name: 'Nossa família',
     ownerId: uid,
     members: { [uid]: 'owner' },
+    names: { [uid]: cleanMemberName(personName) || roleLabels.owner },
     timeZone,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
     schemaVersion: 1,
   });
   batch.set(child, newChild(uid, details));
-  batch.set(userRef(uid), {
-    familyIds: [family.id],
-    activeFamilyId: family.id,
-    activeChildId: child.id,
-    privacyVersion: PRIVACY_VERSION,
-    privacyAcceptedAt: serverTimestamp(),
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-    schemaVersion: 1,
-  });
+  batch.set(userRef(uid), newProfile(family.id, child.id));
   return write(batch.commit());
 }
 

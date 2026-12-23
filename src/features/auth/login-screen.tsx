@@ -4,9 +4,10 @@ import type { SignInFailure } from '@/data/auth';
 import { Button } from '@/ui/button';
 import { Checkbox } from '@/ui/checkbox';
 
-const messages: Record<Exclude<SignInFailure, 'popup-closed'>, string> = {
+export const signInMessages: Record<Exclude<SignInFailure, 'popup-closed'>, string> = {
   'popup-blocked':
     'O navegador bloqueou a janela do Google. Permita pop-ups para este site e toque em Entrar de novo.',
+  'wrong-account': 'Escolha a mesma conta Google que está usando aqui.',
   network: 'Sem conexão com o Google. Confira a internet e tente de novo.',
   'unauthorized-domain':
     'Este endereço ainda não foi autorizado no Firebase. Veja o passo 2 do guia de configuração.',
@@ -47,7 +48,7 @@ export function LoginScreen({ onSignIn, initialShared, onSharedChange }: LoginSc
         </Button>
         {failure && failure !== 'popup-closed' && (
           <p role="alert" className="text-danger">
-            {messages[failure]}
+            {signInMessages[failure]}
           </p>
         )}
         <Checkbox

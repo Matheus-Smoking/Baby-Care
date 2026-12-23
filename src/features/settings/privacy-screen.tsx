@@ -1,10 +1,12 @@
 import { useNavigate } from 'react-router';
 import { Button } from '@/ui/button';
 
+const protectedFromAbuse = Boolean(import.meta.env.VITE_RECAPTCHA_SITE_KEY);
+
 const sections = [
   {
     title: 'O que guardamos',
-    text: 'Nome e e-mail da sua conta Google. Da criança: nome ou apelido, nascimento e, se você quiser, data prevista do parto, sexo e foto. Depois, os registros que você fizer.',
+    text: 'Nome e e-mail da sua conta Google. Da criança: nome ou apelido, nascimento e, se você quiser, data prevista do parto, sexo e foto. Depois, os registros que você fizer. Ao convidar alguém, guardamos o e-mail da pessoa até ela entrar, você cancelar ou criar outro convite depois de vencido.',
   },
   {
     title: 'Para quê',
@@ -12,7 +14,7 @@ const sections = [
   },
   {
     title: 'Onde ficam e quem vê',
-    text: 'No Firebase, serviço do Google. O banco fica em São Paulo. Só membros da sua família veem os registros pelo aplicativo. Quem administra o projeto no Firebase também tem acesso técnico a eles.',
+    text: 'No Firebase, serviço do Google. O banco fica em São Paulo. Só membros da sua família veem os registros pelo aplicativo, com o nome de quem registrou. Quem administra o projeto no Firebase também tem acesso técnico a eles.',
   },
   {
     title: 'No aparelho',
@@ -20,8 +22,16 @@ const sections = [
   },
   {
     title: 'Seus direitos',
-    text: 'Você pode corrigir os dados no perfil. Exportar e excluir tudo pelo aplicativo ainda não está disponível. Até lá, peça a exclusão a quem administra o projeto.',
+    text: 'Você pode corrigir os dados no perfil. Em Ajustes, dá para baixar uma cópia e excluir a criança, a família ou a sua conta. Quem sai da família deixa os registros que fez, sem o nome. Outros aparelhos apagam a cópia deles quando se conectam e a pessoa confirma.',
   },
+  ...(protectedFromAbuse
+    ? [
+        {
+          title: 'Proteção contra abuso',
+          text: 'Usamos o reCAPTCHA, do Google, para confirmar que os acessos vêm deste aplicativo. Ele analisa informações do navegador.',
+        },
+      ]
+    : []),
   {
     title: 'Saúde',
     text: 'O Baby Care organiza registros e mostra estimativas. Ele não faz diagnóstico nem substitui o pediatra.',

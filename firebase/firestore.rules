@@ -30,14 +30,28 @@ service cloud.firestore {
     function isMember(familyId) {
       return signedIn() && role(familyId) in ['owner', 'caregiver', 'viewer'];
     }
+    function isDeleting(familyId) {
+      return 'deletingAt' in get(familyPath(familyId)).data;
+    }
     function isEditor(familyId) {
-      return signedIn() && role(familyId) in ['owner', 'caregiver'];
+      return signedIn() && role(familyId) in ['owner', 'caregiver'] && !isDeleting(familyId);
+    }
+    function isOwner(familyId) {
+      return signedIn() && get(familyPath(familyId)).data.ownerId == request.auth.uid;
+    }
+    // Apagar uma criança ou a família exige ter entrado de novo há pouco.
+    function recentLogin() {
+      return request.auth.token.auth_time * 1000 > request.time.toMillis() - 600000;
+    }
+    function email() {
+      return request.auth.token.email.lower();
     }
     // Família e primeira criança nascem no mesmo lote: é preciso ver o estado depois dele.
     function isEditorAfter(familyId) {
       return signedIn()
         && getAfter(familyPath(familyId)).data.members.get(request.auth.uid, 'none')
-          in ['owner', 'caregiver'];
+          in ['owner', 'caregiver']
+        && !('deletingAt' in getAfter(familyPath(familyId)).data);
     }
 
     function text(value, max) {
@@ -54,6 +68,8 @@ service cloud.firestore {
 
     match /access/{email} {
       allow get: if signedIn() && email == request.auth.token.email.lower();
+      // Excluir a conta apaga também o e-mail liberado. Só tira o próprio acesso.
+      allow delete: if signedIn() && email == request.auth.token.email.lower();
     }
 
     match /users/{uid} {
@@ -70,15 +86,31 @@ service cloud.firestore {
           && d.updatedAt == request.time
           && d.schemaVersion == 1;
       }
+      // Primeiro cadastro: família e criança nascem no mesmo lote.
+      function startsFamily() {
+        let d = request.resource.data;
+        return hasAccess()
+          && getAfter(familyPath(d.activeFamilyId)).data.ownerId == uid
+          && existsAfter(/databases/$(database)/documents/families/$(d.activeFamilyId)/children/$(d.activeChildId));
+      }
+      // Convite aceito: a família já existia e passa a incluir esta conta.
+      function joinsFamily() {
+        let familyId = request.resource.data.activeFamilyId;
+        return exists(familyPath(familyId))
+          && uid in getAfter(familyPath(familyId)).data.members;
+      }
       allow get: if signedIn() && request.auth.uid == uid;
-      allow create: if hasAccess() && request.auth.uid == uid && validUser()
+      allow create: if signedIn() && request.auth.uid == uid && validUser()
         && request.resource.data.createdAt == request.time
         && request.resource.data.privacyAcceptedAt == request.time
         && request.resource.data.familyIds == [request.resource.data.activeFamilyId]
-        && getAfter(familyPath(request.resource.data.activeFamilyId)).data.ownerId == uid
-        && existsAfter(/databases/$(database)/documents/families/$(request.resource.data.activeFamilyId)/children/$(request.resource.data.activeChildId));
+        && (startsFamily() || joinsFamily());
       allow update: if signedIn() && request.auth.uid == uid && validUser()
-        && changed().hasOnly(['activeFamilyId', 'activeChildId', 'updatedAt']);
+        && changed().hasOnly(['activeChildId', 'updatedAt']);
+      // Só depois de sair da família: sem perfil, um membro continuaria nela sem conseguir abrir.
+      allow delete: if signedIn() && request.auth.uid == uid
+        && (!existsAfter(familyPath(resource.data.activeFamilyId))
+          || !(uid in getAfter(familyPath(resource.data.activeFamilyId)).data.members));
     }
 
     match /families/{familyId} {
@@ -87,8 +119,10 @@ service cloud.firestore {
       allow create: if hasAccess()
         && !exists(userPath())
         && getAfter(userPath()).data.activeFamilyId == familyId
-        && request.resource.data.keys().hasOnly(['name', 'ownerId', 'members', 'timeZone',
+        && request.resource.data.keys().hasOnly(['name', 'ownerId', 'members', 'names', 'timeZone',
           'createdAt', 'updatedAt', 'schemaVersion'])
+        && request.resource.data.names.keys().hasOnly([request.auth.uid])
+        && text(request.resource.data.names[request.auth.uid], 40)
         && text(request.resource.data.name, 60)
         && text(request.resource.data.timeZone, 60)
         && request.resource.data.ownerId == request.auth.uid
@@ -96,7 +130,121 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time
         && request.resource.data.schemaVersion == 1;
-      // Convites, papéis e exclusão entram na F3.
+
+      function next() {
+        return request.resource.data;
+      }
+      function touches(fields) {
+        return changed().hasOnly(fields) && next().updatedAt == request.time;
+      }
+      function memberChanges() {
+        return next().members.diff(resource.data.members);
+      }
+      // Famílias criadas antes da F3 não têm `names`.
+      function nameChanges() {
+        return next().get('names', {}).diff(resource.data.get('names', {}));
+      }
+      function namesOnlyOfMembers() {
+        return next().get('names', {}).keys().hasOnly(next().members.keys());
+      }
+
+      function renamesSelf() {
+        return request.auth.uid in resource.data.members
+          && touches(['names', 'updatedAt'])
+          && nameChanges().affectedKeys().hasOnly([request.auth.uid])
+          && text(next().names[request.auth.uid], 40);
+      }
+      // Entrar consome o convite no mesmo lote: dois usos ao mesmo tempo, só um passa.
+      function joins() {
+        let uid = request.auth.uid;
+        let path = /databases/$(database)/documents/families/$(familyId)/invites/$(next().joinedWith);
+        let invite = get(path).data;
+        return next().joinedWith.matches('^[0-9a-f]{32}$')
+          && !(uid in resource.data.members)
+          && !('deletingAt' in resource.data)
+          && next().members.size() <= 10
+          && touches(['members', 'names', 'joinedWith', 'updatedAt'])
+          && memberChanges().affectedKeys().hasOnly([uid])
+          && next().members[uid] == invite.role
+          && nameChanges().affectedKeys().hasOnly([uid])
+          && text(next().names[uid], 40)
+          && invite.email == email()
+          && invite.invitedBy == resource.data.ownerId
+          && request.time < invite.createdAt + duration.value(72, 'h')
+          && !existsAfter(path)
+          // Uma família por conta.
+          && !exists(userPath())
+          && getAfter(userPath()).data.activeFamilyId == familyId;
+      }
+      function leaves() {
+        let uid = request.auth.uid;
+        return uid in resource.data.members
+          && uid != resource.data.ownerId
+          && touches(['members', 'names', 'updatedAt'])
+          && !(uid in next().members)
+          && memberChanges().affectedKeys().hasOnly([uid])
+          && nameChanges().affectedKeys().hasOnly([uid])
+          && namesOnlyOfMembers()
+          && !existsAfter(userPath());
+      }
+      // O dono muda o papel ou remove uma pessoa por vez. Incluir, só por convite.
+      function managesMember() {
+        return request.auth.uid == resource.data.ownerId
+          && touches(['members', 'names', 'updatedAt'])
+          && next().members[request.auth.uid] == 'owner'
+          && memberChanges().affectedKeys().size() == 1
+          && memberChanges().addedKeys().size() == 0
+          && next().members.values().hasOnly(['owner', 'caregiver', 'viewer'])
+          && next().members.values().removeAll(['owner']).size() == next().members.size() - 1
+          && nameChanges().addedKeys().size() == 0
+          && nameChanges().changedKeys().size() == 0
+          && namesOnlyOfMembers();
+      }
+      function transfers() {
+        let uid = request.auth.uid;
+        return uid == resource.data.ownerId
+          && !('deletingAt' in resource.data)
+          && touches(['ownerId', 'members', 'updatedAt'])
+          && next().ownerId != uid
+          && next().ownerId in resource.data.members
+          && memberChanges().affectedKeys().hasOnly([uid, next().ownerId])
+          && next().members[uid] == 'caregiver'
+          && next().members[next().ownerId] == 'owner';
+      }
+      // A partir daqui ninguém mais grava, e a limpeza pode ser retomada se parar no meio.
+      function startsDeleting() {
+        return request.auth.uid == resource.data.ownerId
+          && recentLogin()
+          && !('deletingAt' in resource.data)
+          && touches(['deletingAt', 'updatedAt'])
+          && next().deletingAt == request.time;
+      }
+      allow update: if signedIn() && (renamesSelf() || joins() || leaves() || managesMember()
+        || transfers() || startsDeleting());
+      allow delete: if isOwner(familyId) && 'deletingAt' in resource.data;
+
+      // O link leva família e convite. Quem não é o convidado não lê nem lista.
+      match /invites/{inviteId} {
+        function isGuest() {
+          return signedIn() && resource.data.email == email();
+        }
+        allow get: if isGuest() || isOwner(familyId);
+        allow list: if isOwner(familyId);
+        allow create: if isOwner(familyId) && !isDeleting(familyId)
+          && inviteId.matches('^[0-9a-f]{32}$')
+          && request.resource.data.keys().hasOnly(['email', 'role', 'childId', 'invitedBy',
+            'invitedByName', 'createdAt', 'schemaVersion'])
+          && text(request.resource.data.email, 254)
+          && request.resource.data.email.matches('^[^@ ]+@[^@ ]+$')
+          && request.resource.data.email == request.resource.data.email.lower()
+          && request.resource.data.role in ['caregiver', 'viewer']
+          && text(request.resource.data.childId, 64)
+          && request.resource.data.invitedBy == request.auth.uid
+          && text(request.resource.data.invitedByName, 40)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.schemaVersion == 1;
+        allow delete: if isGuest() || isOwner(familyId);
+      }
 
       match /children/{childId} {
         function validChild() {
@@ -119,8 +267,17 @@ service cloud.firestore {
         allow create: if isEditorAfter(familyId) && validChild()
           && request.resource.data.createdBy == request.auth.uid
           && request.resource.data.createdAt == request.time;
-        allow update: if isEditor(familyId) && validChild()
-          && !changed().hasAny(['createdBy', 'createdAt']);
+        // Marcada para exclusão, a criança não aceita mais alteração nem registro novo.
+        allow update: if (isEditor(familyId) && validChild()
+            && !changed().hasAny(['createdBy', 'createdAt']))
+          || (isOwner(familyId) && recentLogin()
+            && !('deletingAt' in resource.data)
+            && changed().hasOnly(['deletingAt', 'updatedBy', 'updatedAt'])
+            && request.resource.data.deletingAt == request.time
+            && request.resource.data.updatedBy == request.auth.uid
+            && request.resource.data.updatedAt == request.time);
+        allow delete: if isOwner(familyId)
+          && ('deletingAt' in resource.data || isDeleting(familyId));
 
         // Folga de 5 min para relógios adiantados. A mesma de src/domain/events/event.ts.
         function pastInstant(value) {
@@ -128,8 +285,9 @@ service cloud.firestore {
             && value >= timestamp.date(1970, 1, 1)
             && value <= request.time + duration.value(5, 'm');
         }
-        function childExists() {
-          return exists(/databases/$(database)/documents/families/$(familyId)/children/$(childId));
+        function childOpen() {
+          let path = /databases/$(database)/documents/families/$(familyId)/children/$(childId);
+          return exists(path) && !('deletingAt' in get(path).data);
         }
         function timerPath(kind) {
           return /databases/$(database)/documents/families/$(familyId)/children/$(childId)/timers/$(kind);
@@ -191,12 +349,12 @@ service cloud.firestore {
               && timer.createdAt == d.createdAt;
           }
           allow read: if isMember(familyId);
-          allow create: if isEditor(familyId) && childExists() && validEvent()
+          allow create: if isEditor(familyId) && childOpen() && validEvent()
             && pastInstant(request.resource.data.createdAt)
             && (request.resource.data.createdBy == request.auth.uid || fromTimer());
           allow update: if isEditor(familyId) && validEvent()
             && !changed().hasAny(['type', 'createdBy', 'createdAt']);
-          allow delete: if isEditor(familyId);
+          allow delete: if isEditor(familyId) || isOwner(familyId);
         }
 
         // Um cronômetro por tipo. Encerrar é desligar, e não apagar: assim um encerramento
@@ -221,24 +379,26 @@ service cloud.firestore {
               && !exists(/databases/$(database)/documents/families/$(familyId)/children/$(childId)/events/$(request.resource.data.eventId));
           }
           allow read: if isMember(familyId);
-          allow create: if isEditor(familyId) && childExists() && validTimer() && startsNew();
+          allow create: if isEditor(familyId) && childOpen() && validTimer() && startsNew();
           allow update: if isEditor(familyId) && validTimer()
             && (!changed().hasAny(['eventId', 'createdBy', 'createdAt'])
               || (!resource.data.active && 'eventId' in changed() && startsNew()));
+          // Só na exclusão da criança ou da família.
+          allow delete: if isOwner(familyId) && (isDeleting(familyId) || !childOpen());
         }
 
         match /media/{mediaId} {
-          allow get: if isMember(familyId);
+          allow read: if isMember(familyId);
           allow create, update: if isEditor(familyId)
             && mediaId == 'avatar'
-            && exists(/databases/$(database)/documents/families/$(familyId)/children/$(childId))
+            && childOpen()
             && request.resource.data.keys().hasOnly(['dataUrl', 'updatedBy', 'updatedAt'])
             && request.resource.data.dataUrl is string
             && request.resource.data.dataUrl.size() <= 80000
             && request.resource.data.dataUrl.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
             && request.resource.data.updatedBy == request.auth.uid
             && request.resource.data.updatedAt == request.time;
-          allow delete: if isEditor(familyId);
+          allow delete: if isEditor(familyId) || isOwner(familyId);
         }
       }
     }
