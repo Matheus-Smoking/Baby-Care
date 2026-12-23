@@ -25,10 +25,10 @@ const csp = (authDomain: string, emulators: string, appCheck: boolean) =>
     `script-src 'self' https://apis.google.com${appCheck ? ' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/' : ''}`,
     // Radix injeta uma folha de estilo ao travar a rolagem atrás dos painéis.
     "style-src 'self' 'unsafe-inline'",
-    // O Firestore testa a conexão com esta imagem de 1 pixel do Google.
+    // O Firestore testa a conexão com esta imagem de 1 pixel do Google (também em connect-src).
     "img-src 'self' data: https://www.google.com/images/cleardot.gif",
     "font-src 'self'",
-    `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://apis.google.com${appCheck ? ' https://content-firebaseappcheck.googleapis.com https://www.google.com/recaptcha/' : ''}${emulators}`,
+    `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://apis.google.com https://www.google.com/images/cleardot.gif${appCheck ? ' https://content-firebaseappcheck.googleapis.com https://www.google.com/recaptcha/' : ''}${emulators}`,
     `frame-src https://${authDomain}${appCheck ? ' https://www.google.com/recaptcha/' : ''}${emulators}`,
     "object-src 'none'",
     "base-uri 'self'",

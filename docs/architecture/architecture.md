@@ -49,13 +49,13 @@ Testes unitários ficam ao lado do código. Uma feature que precise de outra com
 ```text
 access/{email}                      liberação manual (só console escreve)
 users/{uid}                         aceite de privacidade, familyIds, activeFamilyId, activeChildId
-families/{familyId}                 name, ownerId, members{uid: role}, timeZone
-  children/{childId}                name, birthDate, dueDate?, sexForCurves?, sleepSettings
+families/{familyId}                 name, ownerId, members{uid: role}, names{uid: nome}, timeZone, joinedWith?, deletingAt?
+  invites/{inviteId}                email, role, childId, invitedBy, invitedByName, createdAt
+  children/{childId}                name, birthDate, dueDate?, sexForCurves?, sleepSettings, deletingAt?
     events/{eventId}                registros (união por type)
     timers/{kind}                   cronômetro (ID fixo por tipo; `active` liga e desliga)
     milestones/{milestoneId}        achievedOn, note
     media/{mediaId}                 imagem pequena comprimida; `avatar` é a foto
-invites/{inviteId}                  familyId, email, role, expiresAt, usedBy?
 ```
 
 **Evento comum:** `type`, `startAt`, `endAt|null`, `timeZone`, `note?`, `createdBy`, `createdAt`, `updatedBy`, `updatedAt`, `schemaVersion`, `data`.
@@ -109,7 +109,7 @@ Estimativa própria, com 30 registros por dia: a tela inicial observa hoje e os 
 
 `signInWithRedirect` não será usado: o domínio de autenticação difere de `github.io`, situação afetada pelo bloqueio de armazenamento de terceiros. Proxy reverso não é possível no Pages.
 
-**Quem pode entrar.** Como o site é público, qualquer conta Google consegue autenticar. Criar família exige documento em `access/{email}`, cadastrado pelo dono no console; os demais entrarão por convite (F3). Família, primeira criança e perfil só nascem no mesmo lote, uma família por conta. Assim terceiros não consomem a cota. A foto da conta Google não é guardada.
+**Quem pode entrar.** Como o site é público, qualquer conta Google consegue autenticar. Criar família exige documento em `access/{email}`, cadastrado pelo dono no console; os demais entram por convite. Família, primeira criança e perfil só nascem no mesmo lote, uma família por conta. Assim terceiros não consomem a cota. A foto da conta Google não é guardada.
 
 **Risco aceito:** regras não contam documentos, então um editor da família pode criar crianças sem limite. Só entram pessoas de confiança.
 
@@ -120,7 +120,9 @@ Estimativa própria, com 30 registros por dia: a tela inicial observa hoje e os 
 | Ler dados | ✓ | ✓ | ✓ | ✗ |
 | Criar, editar e excluir registros | ✓ | ✓ | ✗ | ✗ |
 | Editar perfil da criança | ✓ | ✓ | ✗ | ✗ |
-| Convidar, remover, mudar papel | ✓ | ✗ | ✗ | ✗ |
+| Convidar, remover, mudar papel, transferir | ✓ | ✗ | ✗ | ✗ |
+| Mudar o próprio nome | ✓ | ✓ | ✓ | ✗ |
+| Sair da família | ✗ | ✓ | ✓ | ✗ |
 | Excluir criança ou família | ✓ | ✗ | ✗ | ✗ |
 
 As regras negam tudo por padrão e validam: associação à família, tipos e limites, campos permitidos, `createdBy` e `type` imutáveis, `updatedBy == request.auth.uid` e `updatedAt == request.time`.
@@ -129,7 +131,23 @@ Exceções de autoria: quem encerra o cronômetro de outra pessoa mantém o auto
 
 As regras não percorrem listas nem mapas. O conteúdo de `segments` e `wakings` é conferido pelo aplicativo ao ler; um registro inválido é ignorado com aviso. Um editor da família também poderia gravar documentos grandes ou em excesso, risco aceito por serem pessoas de confiança.
 
-**Convite:** ID aleatório de 128 bits, vinculado a e-mail verificado, validade de 72 h e uso único. A entrada é um lote: marca o convite como usado e adiciona somente o próprio `uid`, com o papel do convite. `getAfter` garante que as duas gravações ocorram juntas. Convites não são listáveis por terceiros. O dono compartilha o link; o app não envia e-mail.
+**Convite:** ID aleatório de 128 bits, preso a um e-mail Google verificado e válido por 72 h pela hora do servidor. Entrar é um lote: inclui só o próprio `uid` com o papel do convite, cria o perfil e apaga o convite; `existsAfter` garante que ele não sirva duas vezes. Só o dono lista convites. Um novo convite para o mesmo e-mail substitui o anterior, e transferir a propriedade cancela os pendentes. O dono envia o link; o app não envia e-mail.
+
+**Uma família por conta.** Sair ou ser removido encerra o acesso no servidor na hora. O perfil só pode ser apagado depois disso. A família sempre tem exatamente um dono; para sair, ele transfere antes. Transferir exige login recente.
+
+### Exclusão
+Sem servidor próprio, o aplicativo apaga em lotes de até 300 documentos.
+
+1. O dono confirma digitando e entrando de novo no Google. As regras exigem login de até 10 minutos.
+2. `deletingAt` marca a criança ou a família. Ninguém mais grava ali, e a marca não pode ser retirada.
+3. Registros, cronômetros e fotos são apagados antes da criança; família e perfil, por último e juntos.
+4. Se parar no meio, o app oferece continuar. Os outros membros podem sair enquanto isso.
+5. Excluir a conta apaga também `access/{email}` e, no fim, o login no Firebase.
+
+**O que sobra:** registros de quem sai ficam com a família, com o identificador da conta e sem o nome. Cópias em outros aparelhos só são apagadas quando eles se conectam e a pessoa confirma. Arquivos baixados não podem ser alcançados.
+
+### Backup
+JSON com crianças, foto e registros; o autor sai pelo nome, nunca pelo identificador. A restauração confere cada item, mostra prévia e acrescenta só IDs que faltam, então repetir não duplica. Quem restaura vira o autor, porque as regras não deixam gravar em nome de outra pessoa. O CSV é só para leitura e neutraliza fórmulas.
 
 ## 6. Motor de previsão de sono
 
@@ -147,7 +165,7 @@ Método próprio, determinístico e versionado. Constantes abaixo são **heurís
 
 A qualidade será medida por *backtest* sem vazamento do futuro: erro absoluto médio e cobertura da faixa, comparados à tabela por idade. Se não superar a tabela, a interface usa a tabela. Previsões nunca são gravadas como registros.
 
-**Classificação soneca/noite (F2):** pelo horário de início, no fuso da família; das 19h às 5h é noite. Heurística nossa, a refinar na F4. O usuário pode corrigir, e a correção prevalece.
+**Classificação soneca/noite (F2):** ao iniciar, sugere noite das 19h às 5h. Ao encerrar, é noite se mais da metade do sono caiu entre 19h e 7h e ele durou ao menos 2 h ou começou entre 22h e 6h. Heurística nossa, no fuso da família, a refinar na F4. O usuário pode corrigir, e a correção prevalece.
 
 ## 7. Frontend
 
@@ -160,6 +178,7 @@ A qualidade será medida por *backtest* sem vazamento do futuro: erro absoluto m
 ## 8. Segurança
 
 - A configuração web do Firebase é pública por natureza. A proteção vem das regras, restrição da chave e App Check. Contas de serviço nunca entram no repositório.
+- App Check é opcional: liga quando `VITE_RECAPTCHA_SITE_KEY` existe. O código ainda não foi exercitado com chave real.
 - CSP por `<meta>`, sem scripts embutidos. O Pages não permite cabeçalhos próprios, logo `frame-ancestors` não é aplicável: **risco residual de clickjacking**.
 - `usuario.github.io` é uma origem única para todos os projetos dessa conta. Outro site publicado ali poderia ler o armazenamento local. Usar conta dedicada ou domínio próprio se houver projetos não confiáveis.
 - Fontes hospedadas no projeto; sem analytics ou anúncios.
@@ -178,6 +197,7 @@ A qualidade será medida por *backtest* sem vazamento do futuro: erro absoluto m
 | ADR-07 | Domínio determinístico | IA generativa | Testável, explicável, privado |
 | ADR-08 | Imagens pequenas no Firestore | Cloud Storage | Storage fora do Spark |
 | ADR-09 | Sem push em segundo plano no início | Servidor externo | Exige segredo e novo serviço |
+| ADR-10 | Convite dentro da família e uma família por conta | Coleção `invites` na raiz | Regras mais simples; ninguém de fora lista |
 
 ## 10. Revisão crítica
 

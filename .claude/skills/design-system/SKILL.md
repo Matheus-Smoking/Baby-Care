@@ -18,6 +18,7 @@ Button, IconButton, Card, Sheet, Dialog, Field, Stepper, SegmentedControl, DateT
 Ainda não criado: ChartFrame (F5).
 
 - `FormSheet`: todo formulário de registro. Já trata aviso com "Salvar mesmo assim", toque duplo, saída sem salvar e exclusão.
+- `TypedConfirmDialog`: só para o que não tem volta. `ConfirmDialog` para o resto.
 - `TimelineItem` com `onClick` vira botão; sem ele, é só leitura.
 - Modo noite (`setNightMode`) liga durante o sono noturno e não altera a preferência salva.
 

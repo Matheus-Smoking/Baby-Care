@@ -38,7 +38,7 @@ Na aba **Dados** do Firestore:
 2. No **ID do documento**, digite seu e-mail Google em minúsculas.
 3. Campo `enabled`, tipo **boolean**, valor `true`. Salve.
 
-Os outros cuidadores entrarão por convite no app (F3).
+Os outros cuidadores entram por convite: **Ajustes → Família e convites**. Não precisam estar em `access`.
 
 Mudar `enabled` para `false` só impede **criar** família. Para bloquear quem já tem uma, desative a conta em **Authentication → Usuários**; o acesso atual pode durar até 1 hora.
 
@@ -62,20 +62,23 @@ São identificadores públicos que vão para o navegador, por isso são *variabl
 
 No GitHub Free, o Pages exige repositório público. O código fica visível; os registros do bebê ficam no Firestore. Endereço previsto: `https://matheus-smoking.github.io/Baby-Care/`.
 
-## 6. Restringir a chave (na F3)
+## 6. Restringir a chave
 
 No [Google Cloud](https://console.cloud.google.com/apis/credentials), abra a chave do navegador:
 
 1. Restrinja aos sites `https://matheus-smoking.github.io/*` e `https://SEU-PROJETO.firebaseapp.com/*`.
-2. Mantenha somente as APIs do Firebase em uso.
+2. Em restrições de API, deixe só: **Identity Toolkit API**, **Token Service API** e **Cloud Firestore API**. Com App Check, inclua também **Firebase App Check API**.
 3. Teste login e gravação logo depois. Se falhar, desfaça e revise.
 
-## 7. App Check (na F3)
+## 7. App Check (opcional)
+
+Bloqueia programas que usem o banco fora do site. As regras já protegem os dados sem ele. O Firebase informa cota gratuita de [10 mil verificações por mês](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider), mas não deixa claro se exige conta de cobrança: **se pedir cartão, pare aqui**.
 
 1. Crie uma chave **reCAPTCHA Enterprise** do tipo Web para `matheus-smoking.github.io`, sem caixa de seleção.
 2. Registre-a em **Security → App Check**.
-3. Acompanhe as métricas antes de exigir para Firestore.
-4. Não inclua `localhost` na chave de produção. Confira a cota gratuita antes de ativar.
+3. No GitHub, crie a variável `VITE_RECAPTCHA_SITE_KEY` com a chave de site e rode o CI de novo.
+4. Acompanhe as métricas por alguns dias antes de exigir para Firestore. Exigir cedo demais bloqueia a família.
+5. Não inclua `localhost` na chave de produção. Confira a cota gratuita antes de ativar.
 
 ## 8. Ambiente local
 
