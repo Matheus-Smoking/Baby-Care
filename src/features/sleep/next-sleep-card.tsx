@@ -30,18 +30,27 @@ export function RangeSource({ base }: { base: Base }) {
   );
 }
 
-export function NextSleepCard({ state, timeZone }: { state: ForecastState; timeZone: string }) {
+interface NextSleepCardProps {
+  state: ForecastState;
+  timeZone: string;
+  /** Fora da tela de sono, leva até ela. */
+  linked?: boolean;
+}
+
+export function NextSleepCard({ state, timeZone, linked = false }: NextSleepCardProps) {
   return (
     <section aria-label="Próximo sono">
       <Card className="flex flex-col gap-1">
         <Content state={state} timeZone={timeZone} />
-        <Link
-          to="/sono"
-          className="mt-1 -mb-2 flex min-h-12 items-center gap-1 self-start font-semibold text-accent"
-        >
-          Sono em detalhes
-          <ChevronRight aria-hidden size={18} />
-        </Link>
+        {linked && (
+          <Link
+            to="/sono"
+            className="mt-1 -mb-2 flex min-h-12 items-center gap-1 self-start font-semibold text-accent"
+          >
+            Sono em detalhes
+            <ChevronRight aria-hidden size={18} />
+          </Link>
+        )}
       </Card>
     </section>
   );

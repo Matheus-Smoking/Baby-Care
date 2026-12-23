@@ -52,8 +52,8 @@ Em 23/12/2026, Windows, Node 26, só Chromium:
 |---|---|
 | `npm run check` | Aprovado; 178 testes de unidade e componente |
 | `npm run build` | Aprovado; 136 KB gzip de JS inicial (limite 220). O Firestore, 166 KB, só carrega após o login |
-| `npm run test:rules` | RULES aprovados, a maioria tentativas proibidas |
-| `npm run test:e2e` | E2E aprovados no CI, em celular e desktop. No Windows de desenvolvimento, falta memória para a suíte |
+| `npm run test:rules` | 127 aprovados, a maioria tentativas proibidas |
+| `npm run test:e2e` | 80 aprovados no CI, em celular e desktop. No Windows de desenvolvimento, falta memória para a suíte |
 
 Cobertos na F1: conta não liberada, sessão após recarregar, dois aparelhos em sincronia, edição offline e envio posterior, saída com limpeza local, saída em outra aba, aparelho compartilhado, foto e segunda criança. Na F2: cronômetros após recarregar, despertar, troca de lado, repetição da mamadeira, edição, exclusão e desfazer, dia offline com recarga, encerramento em dois aparelhos, cronômetro inválido e separação entre crianças. Na F3: convite com duas contas, link reutilizado, mudança de papel, remoção, transferência, saída, backup com restauração, exclusão de criança e conta, e exclusão retomada. Na F4: recém-nascido só com faixa, previsão com histórico, explicação, comparação, ajustes com valores inválidos e volta ao automático. **Não testado:** Safari, Firefox, aparelhos reais e instalação do PWA. LCP e INP não foram medidos.
 

@@ -386,6 +386,12 @@ export type Forecast =
 
 const FIVE = 5 * MINUTE;
 const rounded = (at: number) => Math.round(at / FIVE) * FIVE;
+/** Minuto exato sugeriria uma precisão que a estimativa não tem. */
+const roundedPlan = ({ naps, bedtime, sleeps }: Scenario): Scenario => ({
+  naps,
+  bedtime: rounded(bedtime),
+  sleeps: sleeps.map((s) => ({ ...s, startAt: rounded(s.startAt), endAt: rounded(s.endAt) })),
+});
 
 function confidenceOf({ sample, half, center }: WindowEstimate, method: Method): Confidence {
   if (method !== 'personal' || sample < PRIOR) return 'low';
@@ -457,7 +463,7 @@ export function forecast(input: ForecastInput): Forecast {
     method,
     window,
     shortNapCut,
-    plan: chosen,
-    alternatives,
+    plan: roundedPlan(chosen),
+    alternatives: alternatives.map(roundedPlan),
   };
 }

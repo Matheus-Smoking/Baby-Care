@@ -222,7 +222,7 @@ export function HomeArea(props: HomeAreaProps) {
         sleepTimer={sleep}
         nursingTimer={nursing}
         running={running}
-        nextSleep={<NextSleepCard state={next} timeZone={timeZone} />}
+        nextSleep={<NextSleepCard state={next} timeZone={timeZone} linked />}
         planned={
           next.status === 'ready' && next.forecast.kind === 'estimate' && !next.forecast.late
             ? next.forecast.plan.sleeps

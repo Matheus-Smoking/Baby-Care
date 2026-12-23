@@ -248,6 +248,7 @@ describe('cálculo', () => {
     const late = estimate([...history, nap('15:40', '16:50')], '17:00');
     expect(late.next).toBe('night');
     const morning = estimate(history, '08:00');
+    expect(morning.plan.sleeps[0]?.startAt).toBe(morning.at);
     expect(morning.plan.sleeps.at(-1)?.kind).toBe('night');
     expect(morning.plan.bedtime).toBeGreaterThan(at(`${TODAY}T18:00`));
     expect(morning.plan.bedtime).toBeLessThan(at(`${TODAY}T21:30`));
