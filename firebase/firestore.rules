@@ -366,17 +366,20 @@ service cloud.firestore {
         }
         // Lista não tem laço nas regras: cada posição é conferida pelo número. Formato errado
         // causa erro, que também recusa. Mantenha curto: cada pedido tem limite de expressões.
-        function food(foods, i) {
-          return foods.size() <= i || (foods[i].keys().hasOnly(['name', 'acceptance'])
-            && text(foods[i].name, 40)
-            && foods[i].acceptance in [null, 'liked', 'unsure', 'refused']);
+        function food(foods, i, keys, answers) {
+          return foods.size() <= i || (foods[i].keys().hasOnly(keys)
+            && foods[i].name.matches('^.{1,40}$')
+            && foods[i].acceptance in answers);
+        }
+        function eachFood(f, k, a) {
+          return food(f, 0, k, a) && food(f, 1, k, a) && food(f, 2, k, a) && food(f, 3, k, a)
+            && food(f, 4, k, a) && food(f, 5, k, a) && food(f, 6, k, a) && food(f, 7, k, a)
+            && food(f, 8, k, a) && food(f, 9, k, a) && food(f, 10, k, a) && food(f, 11, k, a);
         }
         function solids(data) {
           return data.keys().hasOnly(['foods', 'symptoms', 'photo'])
             && data.foods is list && data.foods.size() >= 1 && data.foods.size() <= 12
-            && food(data.foods, 0) && food(data.foods, 1) && food(data.foods, 2) && food(data.foods, 3)
-            && food(data.foods, 4) && food(data.foods, 5) && food(data.foods, 6) && food(data.foods, 7)
-            && food(data.foods, 8) && food(data.foods, 9) && food(data.foods, 10) && food(data.foods, 11)
+            && eachFood(data.foods, ['name', 'acceptance'], [null, 'liked', 'unsure', 'refused'])
             && data.symptoms is list && data.symptoms.size() <= 8
             && data.symptoms.hasOnly(['rash', 'swelling', 'vomiting', 'diarrhea', 'cough',
               'breathing', 'drowsy', 'other'])

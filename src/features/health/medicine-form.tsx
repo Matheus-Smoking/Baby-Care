@@ -34,6 +34,9 @@ interface MedicineFormProps {
   onClose: () => void;
 }
 
+const startProblem = (startAt: number | null, birthAt: number) =>
+  checkTimes({ startAt }, { now: Date.now(), birthAt }).startAt;
+
 export function MedicineForm(props: MedicineFormProps) {
   const { initial, medicines, authorOf, timeZone, birthAt, onSave, onDelete, onClose } = props;
   const [first] = useState(() => {
@@ -77,11 +80,11 @@ export function MedicineForm(props: MedicineFormProps) {
       : `Este remédio já foi registrado em ${who}. Confirme que não é uma dose repetida.`;
   };
 
-  const submit = (now: number): Submission => {
+  const submit = (): Submission => {
     const found: typeof errors = {};
     const amount = parseDecimal(dose);
     const nextAt = next ? fromLocal(next, timeZone) : null;
-    const problem = checkTimes({ startAt }, { now, birthAt }).startAt;
+    const problem = startProblem(startAt, birthAt);
     if (problem) found.when = problem;
     if (!name.trim()) found.name = 'Escreva o nome do remédio.';
     if (amount === null || amount <= 0 || amount > DOSE_MAX)
@@ -117,7 +120,7 @@ export function MedicineForm(props: MedicineFormProps) {
         next !== first.next ||
         note !== first.note
       }
-      onSubmit={() => submit(Date.now())}
+      onSubmit={submit}
       onDelete={onDelete}
       onClose={onClose}
     >

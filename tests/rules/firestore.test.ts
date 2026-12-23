@@ -501,6 +501,18 @@ describe('registros e cronômetros', () => {
     ...extra,
   });
   const add = (uid: string, data: object, id = 'n') => setDoc(doc(as(uid), EVENTS, id), data);
+  test('edita refeição com 12 alimentos sem passar do limite de expressões', async () => {
+    const full = { ...meal, foods: [...foods11, foods11[0]] };
+    await assertSucceeds(add('ana', other('solids', full)));
+    await assertSucceeds(
+      updateDoc(doc(as('caio'), EVENTS, 'n'), {
+        'data.foods': full.foods,
+        note: 'a'.repeat(500),
+        updatedBy: 'caio',
+        updatedAt: now(),
+      }),
+    );
+  });
   const seed = (path: string, data: object) =>
     env.withSecurityRulesDisabled((c) =>
       setDoc(doc(c.firestore() as unknown as Firestore, path), data),
