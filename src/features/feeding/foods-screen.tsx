@@ -8,7 +8,7 @@ import { fullDate } from '@/domain/time/period';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
 import { recordLooks } from '@/ui/record-looks';
-import { SourceLink } from '@/ui/source-link';
+import { SourceLink, Sources } from '@/ui/source-link';
 import { EmptyState } from '@/ui/states';
 import { TimelineItem } from '@/ui/timeline-item';
 
@@ -92,8 +92,11 @@ export function FoodsScreen({ meals, timeZone, onNew, onOpen }: FoodsScreenProps
               <p className="text-sm text-muted">
                 O grupo é reconhecido pelo nome que você escreveu. Um prato pode conter outros
                 ingredientes. O sintoma vale para a refeição inteira e não confirma alergia: leve
-                esta lista ao pediatra. Grupos: <SourceLink {...SOLIDS_SOURCES.allergens} /> e{' '}
-                <SourceLink {...SOLIDS_SOURCES.severe} />.
+                esta lista ao pediatra.
+                <Sources>
+                  <SourceLink {...SOLIDS_SOURCES.allergens} />
+                  <SourceLink {...SOLIDS_SOURCES.severe} />
+                </Sources>
               </p>
             </Card>
           </Section>

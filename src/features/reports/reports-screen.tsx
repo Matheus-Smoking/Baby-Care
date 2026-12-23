@@ -22,7 +22,7 @@ const lengths = REPORT_DAYS.map((days) => ({
 }));
 
 const duration = (value: number | null) =>
-  value === null ? 'Sem registro' : formatDuration(value);
+  value === null ? 'Sem registro' : value === 0 ? '0 min' : formatDuration(value);
 const count = (value: number | null) => (value === null ? 'Sem registro' : formatNumber(value, 1));
 const volume = (value: number | null) =>
   value === null ? 'Sem registro' : `${formatNumber(value, 0)} ml`;

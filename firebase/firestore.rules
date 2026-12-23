@@ -364,13 +364,12 @@ service cloud.firestore {
             && data.unit in ['ml', 'drops', 'mg', 'tablet', 'puff', 'application']
             && (data.nextAt == null || (data.nextAt is int && data.nextAt > 0));
         }
-        // Lista não tem laço nas regras: cada posição é conferida pelo número.
+        // Lista não tem laço nas regras: cada posição é conferida pelo número. Formato errado
+        // causa erro, que também recusa. Mantenha curto: cada pedido tem limite de expressões.
         function food(foods, i) {
-          return foods.size() <= i || (foods[i] is map
-            && foods[i].keys().hasOnly(['name', 'acceptance'])
+          return foods.size() <= i || (foods[i].keys().hasOnly(['name', 'acceptance'])
             && text(foods[i].name, 40)
-            && (foods[i].acceptance == null
-              || foods[i].acceptance in ['liked', 'unsure', 'refused']));
+            && foods[i].acceptance in [null, 'liked', 'unsure', 'refused']);
         }
         function solids(data) {
           return data.keys().hasOnly(['foods', 'symptoms', 'photo'])

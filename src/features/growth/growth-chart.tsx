@@ -4,9 +4,10 @@ import { TABLE_MONTHS, valueAt, type GrowthPoint } from '@/domain/growth/growth'
 import type { Lms } from '@/domain/growth/who-lms';
 import { fullDate } from '@/domain/time/period';
 
-const WIDTH = 360;
-const HEIGHT = 260;
-const PAD = { left: 34, right: 30, top: 10, bottom: 26 };
+/** Perto da largura real no celular, para o texto não encolher. */
+const WIDTH = 290;
+const HEIGHT = 230;
+const PAD = { left: 34, right: 24, top: 10, bottom: 26 };
 const CURVES = [
   { name: '3', z: -1.881 },
   { name: '15', z: -1.036 },

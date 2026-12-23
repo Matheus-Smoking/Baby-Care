@@ -20,7 +20,7 @@ import { Card } from '@/ui/card';
 import { ChartFrame } from '@/ui/chart-frame';
 import { recordLooks } from '@/ui/record-looks';
 import { SegmentedControl } from '@/ui/segmented-control';
-import { SourceLink } from '@/ui/source-link';
+import { SourceLink, Sources } from '@/ui/source-link';
 import { EmptyState } from '@/ui/states';
 import { TimelineItem } from '@/ui/timeline-item';
 import { GrowthChart } from './growth-chart';
@@ -158,8 +158,11 @@ function Notes({ hasTable, corrected }: { hasTable: boolean; corrected: boolean 
       {hasTable ? (
         <>
           <p>
-            Referência: <SourceLink {...GROWTH_SOURCE} />, do nascimento aos {TABLE_MONTHS} meses.
-            Entre dois meses, o valor é interpolado. A OMS e o CDC não endossam este aplicativo.
+            Curvas do nascimento aos {TABLE_MONTHS} meses. Entre dois meses, o valor é interpolado.
+            A OMS e o CDC não endossam este aplicativo.
+            <Sources>
+              <SourceLink {...GROWTH_SOURCE} />
+            </Sources>
           </p>
           {corrected && <p>Nasceu antes do tempo: a curva usa a idade corrigida até os 2 anos.</p>}
           <p>

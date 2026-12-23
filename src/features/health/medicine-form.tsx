@@ -77,11 +77,11 @@ export function MedicineForm(props: MedicineFormProps) {
       : `Este remédio já foi registrado em ${who}. Confirme que não é uma dose repetida.`;
   };
 
-  const submit = (): Submission => {
+  const submit = (now: number): Submission => {
     const found: typeof errors = {};
     const amount = parseDecimal(dose);
     const nextAt = next ? fromLocal(next, timeZone) : null;
-    const problem = checkTimes({ startAt }, { now: Date.now(), birthAt }).startAt;
+    const problem = checkTimes({ startAt }, { now, birthAt }).startAt;
     if (problem) found.when = problem;
     if (!name.trim()) found.name = 'Escreva o nome do remédio.';
     if (amount === null || amount <= 0 || amount > DOSE_MAX)
@@ -117,7 +117,7 @@ export function MedicineForm(props: MedicineFormProps) {
         next !== first.next ||
         note !== first.note
       }
-      onSubmit={submit}
+      onSubmit={() => submit(Date.now())}
       onDelete={onDelete}
       onClose={onClose}
     >

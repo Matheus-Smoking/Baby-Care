@@ -14,7 +14,7 @@ import { daysBetween, type CivilDate } from '@/domain/time/civil-date';
 import { fullDate } from '@/domain/time/period';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/card';
-import { SourceLink } from '@/ui/source-link';
+import { SourceLink, Sources } from '@/ui/source-link';
 
 interface MilestonesScreenProps {
   child: Child;
@@ -83,9 +83,11 @@ export function MilestonesScreen(props: MilestonesScreenProps) {
         ))}
       </Section>
       <p className="text-sm text-muted">
-        Adaptado da <SourceLink name={MILESTONES_SOURCE.name} url={MILESTONES_SOURCE.url} />,{' '}
-        {MILESTONES_SOURCE.pages}, com textos resumidos por nós. Licença {MILESTONES_SOURCE.license}
-        .
+        Adaptado da {MILESTONES_SOURCE.name}, {MILESTONES_SOURCE.pages}, com textos resumidos por
+        nós. Licença {MILESTONES_SOURCE.license}.
+        <Sources>
+          <SourceLink name={MILESTONES_SOURCE.name} url={MILESTONES_SOURCE.url} />
+        </Sources>
       </p>
     </div>
   );

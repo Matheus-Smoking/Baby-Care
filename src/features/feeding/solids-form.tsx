@@ -23,7 +23,7 @@ import { Checkbox } from '@/ui/checkbox';
 import { DateTimeField, Field, inputClass, TextField } from '@/ui/field';
 import { FormSheet, type Submission } from '@/ui/form-sheet';
 import { PhotoField } from '@/ui/photo-field';
-import { SourceLink } from '@/ui/source-link';
+import { SourceLink, Sources } from '@/ui/source-link';
 
 interface Row {
   key: number;
@@ -120,7 +120,10 @@ export function SolidsForm(props: SolidsFormProps) {
       {early && (
         <p className="rounded-2xl bg-sunken px-4 py-3">
           Antes dos 6 meses, converse com o pediatra sobre oferecer alimentos. Até lá, o Ministério
-          da Saúde recomenda só o leite materno. Fonte: <SourceLink {...SOLIDS_SOURCES.start} />.
+          da Saúde recomenda só o leite materno.
+          <Sources>
+            <SourceLink {...SOLIDS_SOURCES.start} />
+          </Sources>
         </p>
       )}
       <fieldset className="flex flex-col gap-4">
@@ -215,8 +218,10 @@ export function SolidsForm(props: SolidsFormProps) {
       {isSevere(symptoms) && (
         <p role="alert" className="rounded-2xl border-2 border-danger px-4 py-3">
           <strong>Isso pode ser uma emergência: ligue 192 agora.</strong> Não espere para salvar.
-          Fontes: <SourceLink {...SOLIDS_SOURCES.severe} />,{' '}
-          <SourceLink {...SOLIDS_SOURCES.emergency} />.
+          <Sources>
+            <SourceLink {...SOLIDS_SOURCES.severe} />
+            <SourceLink {...SOLIDS_SOURCES.emergency} />
+          </Sources>
         </p>
       )}
       <PhotoField label="Foto da refeição (opcional)" photo={photo} onChange={setPhoto} />
