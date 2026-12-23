@@ -364,9 +364,20 @@ service cloud.firestore {
             && data.unit in ['ml', 'drops', 'mg', 'tablet', 'puff', 'application']
             && (data.nextAt == null || (data.nextAt is int && data.nextAt > 0));
         }
+        // Lista não tem laço nas regras: cada posição é conferida pelo número.
+        function food(foods, i) {
+          return foods.size() <= i || (foods[i] is map
+            && foods[i].keys().hasOnly(['name', 'acceptance'])
+            && text(foods[i].name, 40)
+            && (foods[i].acceptance == null
+              || foods[i].acceptance in ['liked', 'unsure', 'refused']));
+        }
         function solids(data) {
           return data.keys().hasOnly(['foods', 'symptoms', 'photo'])
             && data.foods is list && data.foods.size() >= 1 && data.foods.size() <= 12
+            && food(data.foods, 0) && food(data.foods, 1) && food(data.foods, 2) && food(data.foods, 3)
+            && food(data.foods, 4) && food(data.foods, 5) && food(data.foods, 6) && food(data.foods, 7)
+            && food(data.foods, 8) && food(data.foods, 9) && food(data.foods, 10) && food(data.foods, 11)
             && data.symptoms is list && data.symptoms.size() <= 8
             && data.symptoms.hasOnly(['rash', 'swelling', 'vomiting', 'diarrhea', 'cough',
               'breathing', 'drowsy', 'other'])

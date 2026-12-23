@@ -153,7 +153,11 @@ describe('backup', () => {
   });
   test('conquista inválida é contada; foto com nome ou conteúdo estranho é descartada', () => {
     const result = tampered((_, child) => {
-      child.milestones = [{ ...ROLLED, id: '../x' }, { ...ROLLED, achievedOn: 'ontem' }, ROLLED];
+      child.milestones = [
+        { ...ROLLED, id: '../x' },
+        { ...ROLLED, achievedOn: '2099-01-01' },
+        ROLLED,
+      ];
       child.photos = { avatar: PHOTO, 'e-../x': PHOTO, 'e-a': 'data:text/html,x', 'e-b': PHOTO };
     });
     expect(result).toMatchObject({

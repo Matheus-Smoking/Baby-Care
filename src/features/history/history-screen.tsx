@@ -179,8 +179,9 @@ interface CalendarProps {
 
 function Calendar({ period, today, counts, onPick }: CalendarProps) {
   const headingId = useId();
+  // Sangra até a borda: em 360 px, sete dias de 48 px não cabem com a margem da página.
   return (
-    <Card className="p-3">
+    <Card className="-mx-5 px-1 py-3">
       <h2 id={headingId} className="sr-only">
         Calendário
       </h2>

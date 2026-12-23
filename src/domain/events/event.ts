@@ -136,7 +136,7 @@ export const recordSchema = z
         dose: z.number().positive().max(DOSE_MAX),
         unit: doseUnitSchema,
         /** Próximo horário informado pela pessoa. O aplicativo nunca calcula. */
-        nextAt: instant.nullable(),
+        nextAt: instant.positive().nullable(),
       }),
     }),
     z.object({

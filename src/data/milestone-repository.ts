@@ -1,11 +1,9 @@
 import {
   collection,
-  deleteDoc,
   doc,
   onSnapshot,
   serverTimestamp,
-  setDoc,
-  updateDoc,
+  writeBatch,
   type QuerySnapshot,
 } from 'firebase/firestore';
 import {
@@ -13,8 +11,8 @@ import {
   type Milestone,
   type MilestoneRecord,
 } from '@/domain/milestones/milestones';
-import { write } from './database';
-import { childRef } from './family-repository';
+import { database, write } from './database';
+import { childRef, stagePhoto, type PhotoChange } from './family-repository';
 import { guarded, type Fail, type Next } from './observe';
 import type { Place } from './record-repository';
 
@@ -51,17 +49,43 @@ export const newMilestone = (uid: string, record: MilestoneRecord) => ({
   schemaVersion: 1,
 });
 
-export const addMilestone = (uid: string, place: Place, id: string, record: MilestoneRecord) =>
-  write(setDoc(doc(milestonesRef(place), id), newMilestone(uid, record)));
+const photoName = (id: string) => `m-${id}`;
 
-export const updateMilestone = (uid: string, place: Place, id: string, record: MilestoneRecord) =>
-  write(
-    updateDoc(doc(milestonesRef(place), id), {
-      ...record,
-      updatedBy: uid,
-      updatedAt: serverTimestamp(),
-    }),
-  );
+export function addMilestone(
+  uid: string,
+  place: Place,
+  id: string,
+  record: MilestoneRecord,
+  photo: string | null,
+) {
+  const batch = writeBatch(database());
+  batch.set(doc(milestonesRef(place), id), newMilestone(uid, record));
+  stagePhoto(batch, uid, place, photoName(id), photo ?? undefined);
+  return write(batch.commit());
+}
 
-export const deleteMilestone = (place: Place, id: string) =>
-  write(deleteDoc(doc(milestonesRef(place), id)));
+export function updateMilestone(
+  uid: string,
+  place: Place,
+  id: string,
+  { photo: _photo, ...record }: MilestoneRecord,
+  photo: PhotoChange,
+) {
+  const batch = writeBatch(database());
+  // Sem mexer na foto, o campo fica como está: outra pessoa pode ter acabado de incluir uma.
+  batch.update(doc(milestonesRef(place), id), {
+    ...record,
+    ...(photo === undefined ? {} : { photo: photo !== null }),
+    updatedBy: uid,
+    updatedAt: serverTimestamp(),
+  });
+  stagePhoto(batch, uid, place, photoName(id), photo);
+  return write(batch.commit());
+}
+
+export function deleteMilestone(uid: string, place: Place, id: string) {
+  const batch = writeBatch(database());
+  batch.delete(doc(milestonesRef(place), id));
+  stagePhoto(batch, uid, place, photoName(id), null);
+  return write(batch.commit());
+}

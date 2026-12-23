@@ -25,10 +25,12 @@ import {
   type BabyRecord,
   type EventType,
   type NursingTimer,
+  type RecordOf,
   type SleepTimer,
 } from '@/domain/events/event';
 import { DAY } from '@/domain/time/clock';
 import { database, readHistoryMark, saveHistoryMark, write } from './database';
+import { mediaRef, stagePhoto, type PhotoChange } from './family-repository';
 import { guarded, type Fail, type Next } from './observe';
 
 /** Onde gravar e em nome de quem. */
@@ -266,23 +268,22 @@ interface Authorship {
   createdAt: number;
 }
 
-const put = (
-  { uid, timeZone, ...place }: RecordScope,
-  id: string,
+const created = (
+  { uid, timeZone }: RecordScope,
   record: BabyRecord,
   { createdBy, createdAt }: Authorship,
-) =>
-  write(
-    setDoc(doc(eventsRef(place), id), {
-      type: record.type,
-      ...stored(record),
-      timeZone,
-      createdBy,
-      createdAt: Timestamp.fromMillis(createdAt),
-      ...audit(uid),
-      schemaVersion: 1,
-    }),
-  );
+) => ({
+  type: record.type,
+  ...stored(record),
+  timeZone,
+  createdBy,
+  createdAt: Timestamp.fromMillis(createdAt),
+  ...audit(uid),
+  schemaVersion: 1,
+});
+
+const put = (scope: RecordScope, id: string, record: BabyRecord, authorship: Authorship) =>
+  write(setDoc(doc(eventsRef(scope), id), created(scope, record, authorship)));
 
 export function addRecord(scope: RecordScope, record: BabyRecord, now: number) {
   const { id } = doc(eventsRef(scope));
@@ -298,6 +299,70 @@ export const deleteRecord = (place: Place, id: string) =>
 /** Desfaz a exclusão com o mesmo identificador. Quem recria passa a ser o autor. */
 export const restoreRecord = (scope: RecordScope, { id, createdAt, ...record }: BabyEvent) =>
   put(scope, id, record, { createdBy: scope.uid, createdAt });
+
+// ---- Refeições, que podem ter foto
+
+export const mealPhoto = (id: string) => `e-${id}`;
+
+function putMeal(
+  scope: RecordScope,
+  id: string,
+  record: RecordOf<'solids'>,
+  photo: string | null,
+  authorship: Authorship,
+) {
+  const batch = writeBatch(database());
+  batch.set(doc(eventsRef(scope), id), created(scope, record, authorship));
+  stagePhoto(batch, scope.uid, scope, mealPhoto(id), photo ?? undefined);
+  return write(batch.commit());
+}
+
+export function addMeal(
+  scope: RecordScope,
+  record: RecordOf<'solids'>,
+  photo: string | null,
+  now: number,
+) {
+  const { id } = doc(eventsRef(scope));
+  return { id, saved: putMeal(scope, id, record, photo, { createdBy: scope.uid, createdAt: now }) };
+}
+
+export function updateMeal(
+  scope: RecordScope,
+  id: string,
+  record: RecordOf<'solids'>,
+  photo: PhotoChange,
+) {
+  const { data: _data, ...rest } = stored(record);
+  const batch = writeBatch(database());
+  // Sem mexer na foto, o campo fica como está: outra pessoa pode ter acabado de incluir uma.
+  batch.update(doc(eventsRef(scope), id), {
+    ...rest,
+    'data.foods': record.data.foods,
+    'data.symptoms': record.data.symptoms,
+    ...(photo === undefined ? {} : { 'data.photo': photo !== null }),
+    ...audit(scope.uid),
+  });
+  stagePhoto(batch, scope.uid, scope, mealPhoto(id), photo);
+  return write(batch.commit());
+}
+
+export function deleteMeal(place: Place, id: string) {
+  const batch = writeBatch(database());
+  batch.delete(doc(eventsRef(place), id));
+  batch.delete(mediaRef(place.familyId, place.childId, mealPhoto(id)));
+  return write(batch.commit());
+}
+
+export const restoreMeal = (
+  scope: RecordScope,
+  { id, createdAt, ...meal }: BabyEvent<'solids'>,
+  photo: string | null,
+) =>
+  putMeal(scope, id, { ...meal, data: { ...meal.data, photo: photo !== null } }, photo, {
+    createdBy: scope.uid,
+    createdAt,
+  });
 
 // ---- Cronômetros
 

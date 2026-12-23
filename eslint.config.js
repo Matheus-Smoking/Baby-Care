@@ -29,6 +29,8 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.strict,
   { languageOptions: { globals: { ...globals.browser } } },
+  // `const { a, ...resto }` é o jeito de tirar um campo.
+  { rules: { '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }] } },
   { files: ['*.config.*', 'scripts/**', 'tests/**'], languageOptions: { globals: globals.node } },
   { files: ['src/**/*.{ts,tsx}'], ...hooks.configs.flat.recommended },
   restrict(['src/domain/**'], FIREBASE, REACT, layer('app', 'data', 'features', 'ui')),

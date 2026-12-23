@@ -144,12 +144,19 @@ As fontes divergem e a evidência é limitada. São **ponto de partida editável
 ### 7.3 Crescimento
 - Padrões da OMS (0 a 5 anos), separados por sexo: peso, comprimento/altura e perímetro cefálico. Tabelas de escore-z e percentis em planilhas oficiais.
 - Versão LMS mensal de 0 a 24 meses, com fórmulas, publicada pelo CDC. `z = ((X/M)^L − 1)/(L·S)`, ou `ln(X/M)/S` se L = 0.
-- Caso de teste oficial: menino, 9 meses, 9,7 kg → z ≈ 0,207.
-- Licença geral das publicações da OMS: CC BY-NC-SA 3.0 IGO (uso não comercial, com atribuição). A página não cita especificamente estas tabelas: **confirmar antes de incluir os arquivos no repositório público**.
+- Caso de teste oficial: menino, 9 meses, 9,7 kg → z ≈ 0,207. Usa a tabela americana (CDC 2000), e não a da OMS: serve só para conferir a fórmula.
+- **Licença, conferida em 23/12/2026:** os [arquivos usados](https://www.cdc.gov/growthcharts/who-data-files.htm) são publicados pelo CDC, cujo material é [de domínio público, com atribuição e sem endosso](https://www.cdc.gov/other/agencymaterials.html). A OMS usa CC BY-NC-SA 3.0 IGO em geral: uso não comercial, com atribuição. O app cita as duas e não é comercial.
+- Os 1.350 percentis impressos nesses arquivos foram recalculados com L, M e S; a maior diferença relativa foi de 0,00005%.
 - Prematuros: material brasileiro orienta usar idade corrigida (idade cronológica menos o que faltou para 40 semanas).
 
 ### 7.4 Marcos
-Referência principal proposta: **Caderneta da Criança** (Ministério da Saúde), complementada pelo CDC (2 meses a 5 anos). O CDC ressalta que listas não substituem triagem validada. Os textos exatos ainda precisam ser extraídos do documento oficial na fase de implementação; nada será escrito de memória.
+Referência: [**Caderneta da Criança**, 7ª edição revisada, 2025](https://bvsms.saude.gov.br/bvs/publicacoes/caderneta_crianca_menina_passaporte_cidadania_7edrev.pdf), páginas 81 a 83, com 48 marcos até 42 meses. Licença CC BY-NC-SA 4.0. Os textos do app são resumos próprios; a adaptação segue a mesma licença. A Caderneta manda usar idade corrigida em prematuros. O instrumento de classificação dela é para profissionais e não foi incluído.
+
+### 7.4.1 Febre, alimentos e emergência
+- **Febre:** a definição varia. Um [texto da SBP para famílias](https://www.sbp.com.br/pediatria-para-familias/cuidados-com-a-saude/febre-cuidado-com-a-febrefobia/) usa acima de 37,8 °C; um documento da SBP de 2021 usa axilar acima de 37,3 °C. Por isso o app não chama nenhum valor de febre. Só alerta o que o primeiro texto lista para menores de 3 meses: acima de 38 °C ou abaixo de 35,5 °C.
+- **Início dos alimentos:** aos 6 meses, pelo [Guia Alimentar do Ministério da Saúde](https://portaldeboaspraticas.iff.fiocruz.br/wp-content/uploads/2019/11/guia_da_crianca_2019.pdf).
+- **Alergênicos:** grupos citados pelo [CDC](https://www.cdc.gov/infant-toddler-nutrition/foods-and-drinks/when-what-and-how-to-introduce-solid-foods.html) e pelo [NHS](https://www.nhs.uk/conditions/anaphylaxis/). As palavras que ligam o texto digitado ao grupo são nossas.
+- **Sinais graves:** NHS, na mesma página, cuja revisão estava marcada para 21/06/2026. O número é o [SAMU 192](https://www.gov.br/saude/pt-br/composicao/saes/samu-192).
 
 ### 7.5 Privacidade
 A LGPD trata dado de saúde como sensível e exige que dados de crianças sigam seu melhor interesse, com consentimento de responsável como base típica. O art. 4º, I exclui o uso por pessoa natural para fins exclusivamente particulares [confirmar no texto oficial]. Aplicaremos as proteções mesmo assim. Não é parecer jurídico.
@@ -189,7 +196,7 @@ A LGPD trata dado de saúde como sensível e exige que dados de crianças sigam 
 | Firebase JS SDK | 13.5 | Apache-2.0 | Auth e Firestore |
 | Zod | 4.6 | MIT | Validação nas bordas (formulário, banco, importação) |
 | date-fns + @date-fns/tz | 4.4 / 1.5 | MIT | Fuso IANA explícito |
-| Recharts | 3.11 | MIT | Gráficos padrão, carregado sob demanda |
+| Recharts | 3.11 | MIT | Avaliado e não usado: os gráficos são SVG e HTML próprios |
 | vite-plugin-pwa | 2.0 | MIT | Instalação e cache; aceita Vite 8 |
 | Vitest, Testing Library, fast-check | 5.1 / 16.3 / 5.0 | MIT | Unidade, componentes, propriedades |
 | Playwright + axe | 1.66 / 4.14 | Apache-2.0 / MPL-2.0 | Ponta a ponta e acessibilidade |

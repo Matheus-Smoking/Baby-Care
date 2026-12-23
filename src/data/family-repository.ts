@@ -12,6 +12,7 @@ import {
   writeBatch,
   type DocumentData,
   type DocumentSnapshot,
+  type WriteBatch,
   type QuerySnapshot,
 } from 'firebase/firestore';
 import { z } from 'zod';
@@ -102,6 +103,45 @@ export const observeChildren = (familyId: string, next: Next<Child[] | null>, fa
                 .parse(d.get('sleepSettings')),
               deleting: 'deletingAt' in d.data(),
             })),
+      next,
+      fail,
+    ),
+    fail,
+  );
+
+/** Foto de um registro: `string` grava, `null` apaga e `undefined` não mexe. */
+export type PhotoChange = string | null | undefined;
+
+/** Entra no mesmo lote do registro: os dois são aceitos ou recusados juntos. */
+export function stagePhoto(
+  batch: WriteBatch,
+  uid: string,
+  { familyId, childId }: { familyId: string; childId: string },
+  name: string,
+  photo: PhotoChange,
+) {
+  const ref = mediaRef(familyId, childId, name);
+  if (photo === null) batch.delete(ref);
+  else if (photo !== undefined)
+    batch.set(ref, { dataUrl: photo, updatedBy: uid, updatedAt: serverTimestamp() });
+}
+
+/** Foto que o registro diz existir. Se o aparelho ainda não a tem, é erro, e não ausência. */
+export const observeRecordPhoto = (
+  familyId: string,
+  childId: string,
+  name: string,
+  next: Next<string | null>,
+  fail: Fail,
+) =>
+  onSnapshot(
+    mediaRef(familyId, childId, name),
+    guarded(
+      (snapshot: DocumentSnapshot) => {
+        if (snapshot.exists()) return z.string().parse(snapshot.get('dataUrl'));
+        if (snapshot.metadata.fromCache) throw new Error('A foto ainda não está neste aparelho');
+        return null;
+      },
       next,
       fail,
     ),

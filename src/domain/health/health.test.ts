@@ -138,6 +138,7 @@ describe('limites dos registros', () => {
     ['temperature', { tenths: 375, site: 'testa' }, false],
     ['medicine', medicine, true],
     ['medicine', { ...medicine, dose: 0 }, false],
+    ['medicine', { ...medicine, nextAt: 0 }, false],
     ['medicine', { ...medicine, name: ' ' }, false],
     ['medicine', { ...medicine, unit: 'colher' }, false],
     ['solids', { foods: [], symptoms: [], photo: false }, false],

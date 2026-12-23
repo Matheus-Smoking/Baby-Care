@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import type { RecordScope } from '@/data/record-repository';
 import type { BabyEvent } from '@/domain/events/event';
 import type { Child } from '@/domain/family/child';
@@ -37,9 +37,8 @@ export function useSheets(
     () => recordActions({ uid, familyId, childId, timeZone }, save, night),
     [uid, familyId, childId, timeZone, save, night],
   );
-  const { search } = window.location.hash
-    ? new URL(window.location.hash.slice(1), window.location.origin)
-    : { search: '' };
+  // Leva os filtros junto: ao fechar o painel, a página continua no mesmo ponto.
+  const { search } = useLocation();
   const open = (path: string) =>
     void navigate(`${home}/${path}${search}`, { preventScrollReset: true });
   const sheets: SheetProps & { editable: boolean } = {

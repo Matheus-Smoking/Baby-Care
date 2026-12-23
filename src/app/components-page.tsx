@@ -1,7 +1,9 @@
 import { Baby, Milk, Moon, NotebookPen, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Button, IconButton } from '@/ui/button';
+import { BarChart } from '@/ui/bar-chart';
 import { Card, StatTile } from '@/ui/card';
+import { ChartFrame } from '@/ui/chart-frame';
 import { DayRing } from '@/ui/day-ring';
 import { ConfirmDialog, Sheet } from '@/ui/dialog';
 import { DateTimeField, TextField } from '@/ui/field';
@@ -25,6 +27,12 @@ const sides = [
   { value: 'left', label: 'Esquerdo' },
   { value: 'right', label: 'Direito' },
 ] as const;
+
+const bars = [
+  { key: 'a', label: 'Dia 1', value: 13, text: '13 h' },
+  { key: 'b', label: 'Dia 2', value: null, text: 'Sem registro' },
+  { key: 'c', label: 'Dia 3', value: 14.5, text: '14 h 30 min' },
+];
 
 /** Vitrine do design system. Os valores são exemplos e a página diz isso. */
 export function ComponentsPage() {
@@ -67,6 +75,23 @@ export function ComponentsPage() {
             Faixa cheia é registro. Pontilhado é estimativa.
           </p>
         </Card>
+      </Section>
+
+      <Section title="Gráfico">
+        <ChartFrame
+          title="Exemplo de horas de sono"
+          coverage="Exemplo. Registros em 2 de 3 dias."
+          columns={['Dia', 'Sono']}
+          rows={bars.map(({ key, label, text }) => ({ key, cells: [label, text] }))}
+        >
+          <BarChart
+            label="Exemplo de gráfico de barras com um dia sem registro."
+            bars={bars}
+            tone="sleep"
+            top={16}
+            format={(value) => `${value} h`}
+          />
+        </ChartFrame>
       </Section>
 
       <Section title="Linha do tempo e resumo">

@@ -10,6 +10,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import type { ExportedChild, RestorePlan } from '@/domain/backup/backup';
+import type { BabyRecord } from '@/domain/events/event';
 import type { Child } from '@/domain/family/child';
 import { database, write } from './database';
 import { childRef, newChild, savePhoto } from './family-repository';
@@ -63,6 +64,8 @@ export async function readEventIds(place: Place): Promise<Set<string>> {
 
 const BATCH = 200;
 
+const hasPhoto = (event: BabyRecord) => event.type === 'solids' && event.data.photo;
+
 /**
  * Acrescenta só o que falta, com os identificadores originais: repetir não duplica.
  * As regras não deixam gravar em nome de outra pessoa, então quem restaura vira o autor.
@@ -84,8 +87,8 @@ export async function restore(
     }
     // As fotos vão antes: se parar no meio, repetir a restauração ainda encontra o que falta.
     const names = [
-      ...missing.map(({ id }) => `e-${id}`),
-      ...missingMilestones.map(({ id }) => `m-${id}`),
+      ...missing.filter(hasPhoto).map(({ id }) => `e-${id}`),
+      ...missingMilestones.filter(({ photo }) => photo).map(({ id }) => `m-${id}`),
     ];
     for (const name of names) {
       const photo = child.photos[name];

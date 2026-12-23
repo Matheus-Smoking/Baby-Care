@@ -2,7 +2,10 @@ import { deleteAccount, signOut } from '@/data/auth';
 import { clearLocalData } from '@/data/database';
 import { eraseAccess } from '@/data/erasure';
 
+export const LAST_BACKUP = 'baby-care:last-backup';
+
 async function clearDevice() {
+  localStorage.removeItem(LAST_BACKUP);
   try {
     await clearLocalData();
   } catch {

@@ -6,7 +6,7 @@ const protectedFromAbuse = Boolean(import.meta.env.VITE_RECAPTCHA_SITE_KEY);
 const sections = [
   {
     title: 'O que guardamos',
-    text: 'Nome e e-mail da sua conta Google. Da criança: nome ou apelido, nascimento e, se você quiser, data prevista do parto, sexo e foto. Depois, os registros que você fizer. Ao convidar alguém, guardamos o e-mail da pessoa até ela entrar, você cancelar ou criar outro convite depois de vencido.',
+    text: 'Nome e e-mail da sua conta Google. Da criança: nome ou apelido, nascimento e, se você quiser, data prevista do parto, sexo e foto. Depois, os registros que você fizer: sono, alimentação, fraldas, medidas, temperatura, remédios, sintomas, conquistas e fotos. As fotos são reduzidas e perdem o local antes de sair do aparelho. Ao convidar alguém, guardamos o e-mail da pessoa até ela entrar, você cancelar ou criar outro convite depois de vencido.',
   },
   {
     title: 'Para quê',

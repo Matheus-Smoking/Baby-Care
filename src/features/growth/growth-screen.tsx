@@ -170,7 +170,10 @@ function Notes({ hasTable, corrected }: { hasTable: boolean; corrected: boolean 
       ) : (
         <p>
           Para comparar com a referência da OMS, informe o sexo no{' '}
-          <Link to="/bebe" className="inline-flex min-h-12 min-w-12 items-center text-accent underline underline-offset-4">
+          <Link
+            to="/bebe"
+            className="inline-flex min-h-12 min-w-12 items-center text-accent underline underline-offset-4"
+          >
             perfil
           </Link>
           . Ele serve só para escolher a curva.

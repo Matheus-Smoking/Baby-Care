@@ -1,6 +1,6 @@
 import { useCallback, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
-import { observePhoto } from '@/data/family-repository';
+import { observeRecordPhoto } from '@/data/family-repository';
 import { observeType, type Place, type Timers } from '@/data/record-repository';
 import { isType, type BabyEvent, type EventType } from '@/domain/events/event';
 import type { Child } from '@/domain/family/child';
@@ -58,7 +58,7 @@ export const useType = <T extends EventType>({ familyId, childId }: Place, type:
 export const usePhoto = ({ familyId, childId }: Place, name: string) =>
   useObserved(
     useCallback<Subscribe<string | null>>(
-      (next, fail) => observePhoto(familyId, childId, name, next, fail),
+      (next, fail) => observeRecordPhoto(familyId, childId, name, next, fail),
       [familyId, childId, name],
     ),
   );
@@ -154,7 +154,7 @@ function SolidsSheet(props: TypedSheet<'solids'>) {
       birthDate={props.child.birthDate}
       onSave={(record, chosen) =>
         initial
-          ? actions.updateMeal(initial, record, photo, chosen)
+          ? actions.updateMeal(initial, record, photoChange(photo, chosen))
           : actions.addMeal(record, chosen)
       }
       onDelete={initial ? () => actions.removeMeal(initial, photo) : undefined}
@@ -175,6 +175,10 @@ interface WithPhotoProps {
   onClose: () => void;
   children: (photo: string | null) => ReactNode;
 }
+
+/** `undefined` quando a pessoa não mexeu na foto. */
+export const photoChange = (before: string | null, after: string | null) =>
+  after === before ? undefined : after;
 
 /** Só abre o formulário com a foto em mãos: salvar sem ela a apagaria. */
 export function WithPhoto({ place, name, onClose, children }: WithPhotoProps) {

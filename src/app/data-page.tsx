@@ -15,10 +15,8 @@ import {
   type RestorePreview,
 } from '@/features/settings/data-screen';
 import { useErasure } from './erasure';
-import { accountSteps, startOver } from './leave';
+import { accountSteps, LAST_BACKUP, startOver } from './leave';
 import { useOnline } from './use-online';
-
-const LAST_BACKUP = 'baby-care:last-backup';
 
 function download(name: string, type: string, content: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -57,7 +55,11 @@ export function DataPage({ user, family, siblings, child }: DataPageProps) {
     const name = `baby-care-${civilDateAt(now, timeZone)}`;
     if (format === 'csv') download(`${name}.csv`, 'text/csv;charset=utf-8', toCsv(source));
     else {
-      download(`${name}.json`, 'application/json', toBackupFile(source, now));
+      const file = toBackupFile(source, now);
+      // Todo o conteúdo pesado é base64: um caractere por byte.
+      if (file.length > BACKUP_MAX_BYTES)
+        return 'O backup passou de 80 MB e não caberia de volta. Apague algumas fotos e tente de novo.';
+      download(`${name}.json`, 'application/json', file);
       localStorage.setItem(LAST_BACKUP, formatDate(now));
       setLastBackup(formatDate(now));
     }

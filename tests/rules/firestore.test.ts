@@ -422,6 +422,30 @@ describe('fotos de registros e conquistas', () => {
     ['autor falso', { createdBy: 'caio' }],
     ['data de criação forjada', { createdAt: Timestamp.fromMillis(0) }],
   ])('conquista com %s é recusada', (_, extra) => assertFails(add('ana', extra)));
+  test('criança em exclusão não recebe conquista nem foto; quem saiu não lê', async () => {
+    await env.withSecurityRulesDisabled((c) =>
+      updateDoc(doc(c.firestore() as unknown as Firestore, 'families/f/children/c'), {
+        deletingAt: now(),
+      }),
+    );
+    await assertFails(add('ana'));
+    await assertFails(photo('ana', 'e-registro123'));
+    await env.withSecurityRulesDisabled((c) =>
+      updateDoc(doc(c.firestore() as unknown as Firestore, 'families/f'), {
+        'members.vera': deleteField(),
+      }),
+    );
+    await assertFails(getDocs(collection(as('vera'), MILESTONES)));
+  });
+  test('registro e foto no mesmo lote: um recusado leva o outro', async () => {
+    const db = as('ana');
+    const batch = writeBatch(db);
+    batch.set(doc(db, MILESTONES, 'rola'), milestone('ana', { achievedOn: '2099-01-01' }));
+    batch.set(doc(db, 'families/f/children/c/media/m-rola'), avatar('ana'));
+    await assertFails(batch.commit());
+    const media = await getDoc(doc(db, 'families/f/children/c/media/m-rola'));
+    expect(media.exists()).toBe(false);
+  });
   test('identificador estranho e criança inexistente são recusados', async () => {
     await assertFails(add('ana', {}, 'a.b'));
     await assertFails(
@@ -453,6 +477,10 @@ describe('registros e cronômetros', () => {
   const measures = { weightG: null, heightMm: null, headMm: null };
   const medicine = { name: 'Remédio', dose: 2.5, unit: 'ml', nextAt: null };
   const meal = { foods: [{ name: 'Banana', acceptance: null }], symptoms: [], photo: false };
+  const foods11 = Array.from({ length: 11 }, () => ({
+    name: 'a'.repeat(40),
+    acceptance: 'refused',
+  }));
   const sleepData = { kind: 'nap', kindSource: 'auto', wakings: {} };
   const sleep = (uid: string, extra = {}) =>
     bottle(uid, { type: 'sleep', startAt: ago(60), endAt: ago(5), data: sleepData, ...extra });
@@ -518,6 +546,7 @@ describe('registros e cronômetros', () => {
     ['remédio com fração', other('medicine', medicine)],
     ['remédio com próximo horário', other('medicine', { ...medicine, nextAt: 1_900_000_000_000 })],
     ['refeição', other('solids', meal)],
+    ['refeição com 12 alimentos', other('solids', { ...meal, foods: [...foods11, foods11[0]] })],
     ['refeição com sintoma e foto', other('solids', { ...meal, symptoms: ['rash'], photo: true })],
   ])('aceita %s', (_, data) => assertSucceeds(add('ana', data)));
 
@@ -545,6 +574,9 @@ describe('registros e cronômetros', () => {
     ['unidade desconhecida', other('medicine', { ...medicine, unit: 'colher' })],
     ['refeição vazia', other('solids', { ...meal, foods: [] })],
     ['13 alimentos', other('solids', { ...meal, foods: Array(13).fill(meal.foods[0]) })],
+    ['alimento sem nome', other('solids', { ...meal, foods: [{ name: '', acceptance: null }] })],
+    ['último alimento inválido', other('solids', { ...meal, foods: [...foods11, { name: 1 }] })],
+    ['alimento com campo extra', other('solids', { ...meal, foods: [{ ...meal.foods[0], x: 1 }] })],
     ['sintoma desconhecido', other('solids', { ...meal, symptoms: ['alergia'] })],
     ['refeição sem dizer se há foto', other('solids', { foods: meal.foods, symptoms: [] })],
     ['nota longa', bottle('ana', { note: 'a'.repeat(501) })],

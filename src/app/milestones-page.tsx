@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
-import { removePhoto, savePhoto } from '@/data/family-repository';
+import type { PhotoChange } from '@/data/family-repository';
 import {
   addMilestone,
   deleteMilestone,
@@ -21,7 +21,7 @@ import { MilestonesScreen } from '@/features/milestones/milestones-screen';
 import type { ChildPageProps } from './child-page';
 import { PageState, Unreadable } from './page-state';
 import { RULES_NEEDED } from './record-actions';
-import { useClose, WithPhoto } from './record-sheets';
+import { photoChange, useClose, WithPhoto } from './record-sheets';
 import { useFirst } from './use-first';
 import { useObserved, type Subscribe } from './use-observed';
 import { useSave, type Save } from './use-save';
@@ -31,40 +31,25 @@ const HOME = '/marcos';
 function milestoneActions(scope: RecordScope, save: Save) {
   const { uid, familyId, childId } = scope;
   const place = { familyId, childId };
-  const putPhoto = (id: string, photo: string) =>
-    save(savePhoto(uid, familyId, childId, `m-${id}`, photo), {
-      refused: 'A foto não foi aceita. O registro continua sem ela.',
-    });
-  const dropPhoto = (id: string) => save(removePhoto(familyId, childId, `m-${id}`));
-  const drop = (id: string, hasPhoto: boolean) => {
-    if (hasPhoto) dropPhoto(id);
-    return deleteMilestone(place, id);
-  };
   return {
     add(reference: string | null, record: MilestoneRecord, photo: string | null) {
       const id = reference ?? newMilestoneId(place);
-      if (photo) putPhoto(id, photo);
-      save(addMilestone(uid, place, id, record), {
+      save(addMilestone(uid, place, id, record, photo), {
         message: 'Conquista salva',
-        undo: () => save(drop(id, photo !== null)),
+        undo: () => save(deleteMilestone(uid, place, id)),
         refused: RULES_NEEDED,
       });
     },
-    update(id: string, record: MilestoneRecord, before: string | null, photo: string | null) {
-      if (photo && photo !== before) putPhoto(id, photo);
-      else if (!photo && before) dropPhoto(id);
-      save(updateMilestone(uid, place, id, record), {
+    update(id: string, record: MilestoneRecord, photo: PhotoChange) {
+      save(updateMilestone(uid, place, id, record, photo), {
         message: 'Conquista salva',
         refused: RULES_NEEDED,
       });
     },
     remove({ id, ...record }: Milestone, photo: string | null) {
-      save(drop(id, record.photo), {
+      save(deleteMilestone(uid, place, id), {
         message: 'Registro apagado',
-        undo: () => {
-          if (photo) putPhoto(id, photo);
-          save(addMilestone(uid, place, id, { ...record, photo: photo !== null }));
-        },
+        undo: () => save(addMilestone(uid, place, id, { ...record, photo: photo !== null }, photo)),
       });
     },
   };
@@ -150,7 +135,7 @@ function MilestoneSheet(props: MilestoneSheetProps) {
         today={today}
         onSave={(record, chosen) =>
           initial
-            ? actions.update(initial.id, record, photo, chosen)
+            ? actions.update(initial.id, record, photoChange(photo, chosen))
             : actions.add(reference, record, chosen)
         }
         onDelete={initial ? () => actions.remove(initial, photo) : undefined}

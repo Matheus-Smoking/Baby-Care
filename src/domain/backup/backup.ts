@@ -140,7 +140,9 @@ export function parseBackup(text: string, now: number): ParsedBackup {
     const milestones = new Map<string, Milestone>();
     for (const item of child.milestones) {
       const milestone = milestoneItem.safeParse(item);
-      if (milestone.success) milestones.set(milestone.data.id, milestone.data);
+      // A regra do banco recusa data futura, e com ela o lote inteiro.
+      if (milestone.success && Date.parse(milestone.data.achievedOn) <= now)
+        milestones.set(milestone.data.id, milestone.data);
       else invalid += 1;
     }
     const photos: Record<string, string> = {};

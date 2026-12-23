@@ -54,8 +54,8 @@ families/{familyId}                 name, ownerId, members{uid: role}, names{uid
   children/{childId}                name, birthDate, dueDate?, sexForCurves?, sleepSettings?, deletingAt?
     events/{eventId}                registros (união por type)
     timers/{kind}                   cronômetro (ID fixo por tipo; `active` liga e desliga)
-    milestones/{milestoneId}        achievedOn, note
-    media/{mediaId}                 imagem pequena comprimida; `avatar` é a foto
+    milestones/{milestoneId}        title|null, achievedOn, note, photo; ID fixo nos marcos da Caderneta
+    media/{mediaId}                 JPEG de até 80 KB: `avatar`, `e-{registro}` ou `m-{conquista}`, gravado no mesmo lote do dono
 ```
 
 **Evento comum:** `type`, `startAt`, `endAt|null`, `timeZone`, `note?`, `createdBy`, `createdAt`, `updatedBy`, `updatedAt`, `schemaVersion`, `data`.
@@ -65,12 +65,12 @@ families/{familyId}                 name, ownerId, members{uid: role}, names{uid
 | `sleep` | `kind: nap\|night`, `kindSource: auto\|user`, `wakings{id: {startAt, endAt}}`, `place?`, `mood?` |
 | `nursing` | `segments[{side, startAt, endAt}]` |
 | `bottle` | `amountMl`, `milk: breast\|formula\|mixed\|other` |
-| `solids` | `foods[{name, reaction?}]`, `allergySymptoms?` |
+| `solids` | `foods[{name, acceptance: liked\|unsure\|refused\|null}]`, `symptoms[]`, `photo` |
 | `pumping` | `leftMl?`, `rightMl?`, `totalMl` |
 | `diaper` | `pee`, `poop`, `color?`, `consistency?` |
-| `measurement` | `weightG?`, `heightMm?`, `headMm?` |
-| `temperature` | `celsius`, `site?` |
-| `medicine` | `name`, `dose`, `unit`, `nextAt?` |
+| `measurement` | `weightG`, `heightMm`, `headMm`: inteiros ou `null`, ao menos um preenchido |
+| `temperature` | `tenths` (décimos de °C), `site` |
+| `medicine` | `name`, `dose`, `unit`, `nextAt\|null`, sempre informado pela pessoa |
 | `potty`, `activity`, `tummyTime`, `contraction` | campos mínimos por tipo |
 
 **Ajustes de sono:** `sleepSettings: {awake: {min, max}|null, adjust, naps|null, night: {start, end}|null}`, em minutos. Ausente ou `null` é tudo automático.
@@ -97,6 +97,8 @@ families/{familyId}                 name, ownerId, members{uid: role}, names{uid
 
 ### Leituras e cota
 Estimativa própria, com 30 registros por dia: a tela inicial observa hoje e os dois dias anteriores (cerca de 90 documentos, com teto de 300). Com 60 aberturas por dia e 4 aparelhos na família, são perto de **7 mil leituras, ante 50 mil disponíveis**. A F4 lê 14 dias de todos os tipos, cerca de 420 documentos, **uma vez por dia e aparelho**; depois usa a cópia local (`source: 'cache'`), que já traz o que for editado ali. Um mês de histórico custa cerca de 900 leituras. Assinaturas ficam compartilhadas durante a sessão. Se o consumo real passar de 50% da cota, avaliar documento-resumo diário; não antecipar essa complexidade.
+
+Consultas da F5, na mesma estimativa: um mês no histórico lê até cerca de 900 registros, em páginas de 300; o relatório de 30 dias lê cerca de 1.900, uma vez por dia e aparelho. Medidas, saúde, refeições e marcos são lidos só ao abrir a tela, por igualdade de tipo. Nenhuma consulta exige índice composto.
 
 Nenhum índice composto é usado: filtrar o histórico por tipo exigiria criar um no console.
 

@@ -251,7 +251,7 @@ Siglas: **ARQ** arquiteto, **PM** produto, **UX** designer, **FE** frontend, **D
 - **Objetivo:** entender evolução por categoria.
 - **Descrição:** gráficos de sono, alimentação e fraldas; resumo diário; comparar períodos.
 - **Regras:** períodos de mesma duração; cobertura de dados informada; tabela alternativa ao gráfico.
-- **Dados:** agregados calculados. **Componentes:** `ChartFrame`, Recharts sob demanda.
+- **Dados:** agregados calculados. **Componentes:** `ChartFrame`, `BarChart` próprio (Recharts dispensado: três gráficos de barras não justificam a dependência).
 - **Dependências:** SLP-2, HIST-1. **Agentes:** FE, SONO, PERF.
 - **Testes:** igualdade com estatísticas, períodos incompletos.
 - **Aceite:** 30 dias abrem em até 2 s com cache.
@@ -261,8 +261,8 @@ Siglas: **ARQ** arquiteto, **PM** produto, **UX** designer, **FE** frontend, **D
 - **Descrição:** peso, comprimento/altura, perímetro cefálico, curvas e percentil.
 - **Regras:** OMS por idade e sexo, com fonte e versão; sem sexo, mostra só medidas; idade corrigida quando aplicável; valor improvável pede conferência; sem diagnóstico.
 - **Dados:** `measurement`, tabelas LMS. **Componentes:** `domain/growth`, gráfico.
-- **Dependências:** CHILD-1, licença confirmada. **Agentes:** SONO, FE, QA.
-- **Testes:** exemplo do CDC (z ≈ 0,207), bordas e interpolação.
+- **Dependências:** CHILD-1. Tabela de 0 a 24 meses; depois disso, só as medidas. **Agentes:** SONO, FE, QA.
+- **Testes:** exemplo do CDC (z ≈ 0,207, tabela americana, só para a fórmula), percentis impressos nas tabelas da OMS, bordas e interpolação.
 - **Aceite:** resultados conferem com as tabelas oficiais.
 
 ### MILE-1 Marcos
@@ -270,7 +270,7 @@ Siglas: **ARQ** arquiteto, **PM** produto, **UX** designer, **FE** frontend, **D
 - **Descrição:** lista por idade, conquista com data, nota e foto; marcos próprios.
 - **Regras:** texto rastreável à fonte; sem pontuação nem "atraso".
 - **Dados:** `milestones`, `media`. **Componentes:** `features/milestones`.
-- **Dependências:** CHILD-1, extração da Caderneta. **Agentes:** SONO, FE.
+- **Dependências:** CHILD-1. Lista até 42 meses, da Caderneta. **Agentes:** SONO, FE.
 - **Testes:** idade corrigida, desfazer, limite de foto.
 - **Aceite:** toda referência exibe fonte.
 
