@@ -1,5 +1,5 @@
 import { Baby, Droplets, Heart, Milk, Moon, Utensils } from 'lucide-react';
-import { useMemo, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { describe, plural } from '@/domain/events/describe';
 import type { BabyEvent, EventType } from '@/domain/events/event';
 import {
@@ -209,10 +209,7 @@ function daySegments({
 
 function Today({ today, now, timeZone, events, sleepTimer, planned }: HomeScreenProps) {
   const totals = dayTotals(today, timeZone, events, sleepTimer, now);
-  const segments = useMemo(
-    () => daySegments({ today, now, timeZone, events, sleepTimer, planned }),
-    [today, now, timeZone, events, sleepTimer, planned],
-  );
+  const segments = daySegments({ today, now, timeZone, events, sleepTimer, planned });
   const awake = awakeSince(events);
   const feeds = totals.nursings + totals.bottles;
 
