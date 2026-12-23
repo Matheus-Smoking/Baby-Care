@@ -56,8 +56,16 @@ test('previsão: aprende com o histórico, explica a conta e compara com o real'
   await expectUsable(page);
 
   // Na segunda abertura do dia o histórico vem da cópia do aparelho.
+  const marks = () =>
+    page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('historico')).length);
+  expect(await marks()).toBe(1);
   await page.reload();
   await expect(section(page, 'Previsto e real')).toContainText('a diferença média foi');
+
+  await page.goto('#/ajustes');
+  await button(page, 'Sair').click();
+  await expect(page.getByRole('button', { name: 'Entrar com Google' })).toBeVisible();
+  expect(await marks()).toBe(0);
 });
 
 test('ajustes de sono: valem na hora, são explicados e podem ser desfeitos', async ({ page }) => {

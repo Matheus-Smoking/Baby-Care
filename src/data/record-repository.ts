@@ -25,7 +25,7 @@ import {
   type NursingTimer,
   type SleepTimer,
 } from '@/domain/events/event';
-import { database, write } from './database';
+import { database, readHistoryMark, saveHistoryMark, write } from './database';
 import { guarded, type Fail, type Next } from './observe';
 
 /** Onde gravar e em nome de quem. */
@@ -95,7 +95,6 @@ export const observeEvents = (place: Place, since: number, next: Next<EventList>
 
 /** Teto do histórico: 14 dias com folga. */
 const MAX_HISTORY = 900;
-const historyMark = (childId: string) => `baby-care:historico:${childId}`;
 
 /**
  * Registros de `since` até `until`, exclusive. Mudam pouco: o servidor é lido uma vez por dia e
@@ -115,7 +114,7 @@ export function observeHistory(
     orderBy('startAt', 'desc'),
     limit(MAX_HISTORY),
   );
-  const [day, count] = (localStorage.getItem(historyMark(childId)) ?? '').split(':');
+  const [day, count] = (readHistoryMark(childId) ?? '').split(':');
   let stop: () => void = () => undefined;
   let stopped = false;
   const fromServer = () => {
@@ -124,8 +123,7 @@ export function observeHistory(
       { includeMetadataChanges: true },
       guarded(
         (snapshot: QuerySnapshot) => {
-          if (!snapshot.metadata.fromCache)
-            localStorage.setItem(historyMark(childId), `${since}:${snapshot.size}`);
+          if (!snapshot.metadata.fromCache) saveHistoryMark(childId, `${since}:${snapshot.size}`);
           return toEventList(snapshot);
         },
         next,
@@ -134,7 +132,8 @@ export function observeHistory(
       fail,
     );
   };
-  if (day !== String(since)) fromServer();
+  // Lido vazio também busca de novo: custa pouco, e outra pessoa pode ter registrado o passado.
+  if (day !== String(since) || count === '0') fromServer();
   else {
     let checked = false;
     stop = onSnapshot(

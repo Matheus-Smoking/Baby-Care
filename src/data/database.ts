@@ -17,6 +17,8 @@ import { isSharedDevice } from './shared-device';
 // O cache do Firestore é um só por projeto, sem separar contas. Guardamos de quem ele é
 // para apagá-lo quando outra pessoa entrar ou quando a limpeza na saída não tiver terminado.
 const OWNER_KEY = 'baby-care:cache-owner';
+/** Até quando a cópia local do histórico de cada criança foi conferida com o servidor. */
+const HISTORY_PREFIX = 'baby-care:historico:';
 
 let current: Firestore | null = null;
 
@@ -35,6 +37,23 @@ async function wipe(db: Firestore) {
   await terminate(db);
   await clearIndexedDbPersistence(db);
   localStorage.removeItem(OWNER_KEY);
+  Object.keys(localStorage)
+    .filter((key) => key.startsWith(HISTORY_PREFIX))
+    .forEach((key) => localStorage.removeItem(key));
+}
+
+/** Aparelho compartilhado não tem cópia local, então também não guarda a marca. */
+export function readHistoryMark(childId: string) {
+  return isSharedDevice() ? null : localStorage.getItem(HISTORY_PREFIX + childId);
+}
+
+export function saveHistoryMark(childId: string, mark: string) {
+  if (isSharedDevice()) return;
+  try {
+    localStorage.setItem(HISTORY_PREFIX + childId, mark);
+  } catch {
+    // Sem espaço: só custa ler o servidor de novo na próxima abertura.
+  }
 }
 
 export async function openDatabase(uid: string) {
