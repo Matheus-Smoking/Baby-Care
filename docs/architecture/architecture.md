@@ -51,7 +51,7 @@ access/{email}                      liberação manual (só console escreve)
 users/{uid}                         aceite de privacidade, familyIds, activeFamilyId, activeChildId
 families/{familyId}                 name, ownerId, members{uid: role}, names{uid: nome}, timeZone, joinedWith?, deletingAt?
   invites/{inviteId}                email, role, childId, invitedBy, invitedByName, createdAt
-  children/{childId}                name, birthDate, dueDate?, sexForCurves?, sleepSettings, deletingAt?
+  children/{childId}                name, birthDate, dueDate?, sexForCurves?, sleepSettings?, deletingAt?
     events/{eventId}                registros (união por type)
     timers/{kind}                   cronômetro (ID fixo por tipo; `active` liga e desliga)
     milestones/{milestoneId}        achievedOn, note
@@ -72,6 +72,8 @@ families/{familyId}                 name, ownerId, members{uid: role}, names{uid
 | `temperature` | `celsius`, `site?` |
 | `medicine` | `name`, `dose`, `unit`, `nextAt?` |
 | `potty`, `activity`, `tummyTime`, `contraction` | campos mínimos por tipo |
+
+**Ajustes de sono:** `sleepSettings: {awake: {min, max}|null, adjust, naps|null, night: {start, end}|null}`, em minutos. Ausente ou `null` é tudo automático.
 
 **Decisões**
 - Instantes em UTC mais fuso IANA. `birthDate` é data civil (`AAAA-MM-DD`), nunca instante.
@@ -94,9 +96,9 @@ families/{familyId}                 name, ownerId, members{uid: role}, names{uid
 - **Dois inícios simultâneos:** vale o que chegar primeiro ao servidor; o outro aparelho recebe aviso.
 
 ### Leituras e cota
-Estimativa própria, com 30 registros por dia: a tela inicial observa hoje e os dois dias anteriores (cerca de 90 documentos, com teto de 300) e na F4, sonos de 14 dias (cerca de 100). Com 60 aberturas por dia na família, são perto de **11 mil leituras, ante 50 mil disponíveis**. Um mês de histórico custa cerca de 900 leituras. Assinaturas ficam compartilhadas durante a sessão. Se o consumo real passar de 50% da cota, avaliar documento-resumo diário; não antecipar essa complexidade.
+Estimativa própria, com 30 registros por dia: a tela inicial observa hoje e os dois dias anteriores (cerca de 90 documentos, com teto de 300). Com 60 aberturas por dia e 4 aparelhos na família, são perto de **7 mil leituras, ante 50 mil disponíveis**. A F4 lê 14 dias de todos os tipos, cerca de 420 documentos, **uma vez por dia e aparelho**; depois usa a cópia local (`source: 'cache'`), que já traz o que for editado ali. Um mês de histórico custa cerca de 900 leituras. Assinaturas ficam compartilhadas durante a sessão. Se o consumo real passar de 50% da cota, avaliar documento-resumo diário; não antecipar essa complexidade.
 
-Índice composto previsto: `events(type ASC, startAt DESC)`.
+Nenhum índice composto é usado: filtrar o histórico por tipo exigiria criar um no console.
 
 ## 4. Autenticação com Firebase
 
@@ -153,19 +155,23 @@ JSON com crianças, foto e registros; o autor sai pelo nome, nunca pelo identifi
 
 Método próprio, determinístico e versionado. Constantes abaixo são **heurísticas iniciais nossas**, a calibrar, e não valores clínicos.
 
-1. **Idade:** corrigida até 24 meses quando houver data prevista do parto.
-2. **Menos de 8 semanas:** mostra só a faixa ampla da idade e lembrete sobre sinais de sono. Não indica horário exato.
-3. **Base por idade:** faixa editável, com origem citada, e interpolação entre idades.
-4. **Histórico:** janelas dos últimos 14 dias, separadas em primeira, intermediárias e última. Descarta janelas com lacuna provável de registro.
+1. **Idade:** corrigida até 24 meses quando houver data prevista do parto. Antes dessa data, ou após 24 meses, só estima com valores da família.
+2. **Menos de 8 semanas:** mostra só a faixa ampla da idade. Não indica horário exato.
+3. **Base por idade:** faixa com origem citada (Cleveland Clinic até 15 meses, Napper de 15 a 24). O centro é interpolado entre idades.
+4. **Histórico:** janelas dos últimos 14 dias, separadas em primeira, intermediárias e última. Sonos com menos de 15 min entre si são um só. Janela acima de 1,5 vez o máximo da idade é lacuna de registro e sai da conta.
 5. **Estimativa pessoal:** mediana ponderada pela recência (meia-vida de 4 dias).
-6. **Combinação:** `peso = n/(n+5)`; `janela = (1−peso)·idade + peso·pessoal`. Poucos dados favorecem a idade.
-7. **Ajustes:** soneca anterior curta reduz a próxima janela em até 10%. Resultado limitado a ±15% da faixa etária, salvo configuração manual.
-8. **Fim do dia:** se a soneca invadir a janela antes de dormir, sugere antecipar a noite ou uma soneca curta.
-9. **Saída:** horário central, faixa, confiança (baixa, média, alta) e motivos em texto.
+6. **Combinação:** `peso = n/(n+5)`, primeiro com todas as janelas e depois com as da mesma parte do dia.
+7. **Ajustes:** soneca anterior abaixo de 45 min reduz a próxima janela em até 10%. O centro fica entre 85% do mínimo e 115% do máximo da idade.
+8. **Resto do dia:** simula cada número de sonecas e escolhe o que chega mais perto da hora de dormir (ajuste da família, costume com 3 noites ou mais, ou 19:30), com custo de 30 min por soneca além do costume.
+9. **Faixa:** desvio típico da criança (percentil 80) combinado com a largura da idade; mínimo de 15 min para cada lado.
+10. **Escolhas da família** prevalecem. Tempo acordado definido desliga o histórico.
+11. **Atraso:** passada a faixa, orienta observar os sinais em vez de mostrar outro horário.
 
-A qualidade será medida por *backtest* sem vazamento do futuro: erro absoluto médio e cobertura da faixa, comparados à tabela por idade. Se não superar a tabela, a interface usa a tabela. Previsões nunca são gravadas como registros.
+**Qualidade.** O app refaz cada estimativa só com o que se sabia ao acordar e compara com a tabela da idade. Com 10 comparações ou mais, se o histórico não superar a tabela, vale a tabela. Medição em [PROJECT_STATUS](../PROJECT_STATUS.md). Previsões nunca são gravadas.
 
-**Classificação soneca/noite (F2):** ao iniciar, sugere noite das 19h às 5h. Ao encerrar, é noite se mais da metade do sono caiu entre 19h e 7h e ele durou ao menos 2 h ou começou entre 22h e 6h. Heurística nossa, no fuso da família, a refinar na F4. O usuário pode corrigir, e a correção prevalece.
+**Onde fica:** `domain/sleep/` com `history` (janelas), `prediction` (motor e comparação), `explain` (motivos em texto), `stats` (médias) e `settings`.
+
+**Classificação soneca/noite (F2):** ao iniciar, sugere noite das 19h às 5h. Ao encerrar, é noite se mais da metade do sono caiu entre 19h e 7h e ele durou ao menos 2 h ou começou entre 22h e 6h. Heurística nossa, no fuso da família. Desde a F4, o período da noite é ajustável. O usuário pode corrigir, e a correção prevalece.
 
 ## 7. Frontend
 
