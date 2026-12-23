@@ -1,0 +1,126 @@
+import {
+  addRecord,
+  deleteRecord,
+  discardTimer,
+  finishTimer,
+  restoreRecord,
+  resumeTimer,
+  startTimer,
+  updateRecord,
+  updateTimer,
+  type RecordScope,
+} from '@/data/record-repository';
+import type {
+  BabyEvent,
+  BabyRecord,
+  NursingTimer,
+  RecordOf,
+  Side,
+  SleepKind,
+  SleepTimer,
+} from '@/domain/events/event';
+import { nurseOn, pauseNursing } from '@/domain/feeding/nursing';
+import { openWaking, suggestKind } from '@/domain/sleep/sleep';
+import { addDays, civilDateAt } from '@/domain/time/civil-date';
+import type { Save } from './use-save';
+
+const NOT_SAVED =
+  'O registro foi recusado e o cronômetro voltou. Confira se a hora do aparelho está certa.';
+const MOVED = 'Não deu para desfazer: outro cronômetro já começou. O registro continua salvo.';
+const TAKEN = 'Outra pessoa da família já tinha iniciado. Mostrando o cronômetro dela.';
+
+/** Tudo o que se faz com registros, com aviso e desfazer. Reúne domínio, dados e mensagens. */
+export function recordActions(scope: RecordScope, save: Save) {
+  const { timeZone } = scope;
+
+  const saved = (record: BabyRecord) =>
+    civilDateAt(record.startAt, timeZone) < addDays(civilDateAt(Date.now(), timeZone), -1)
+      ? 'Salvo. Dias anteriores a ontem vão aparecer no histórico, em uma próxima versão.'
+      : 'Registro salvo';
+
+  return {
+    add(record: BabyRecord) {
+      const { id, saved: write } = addRecord(scope, record, Date.now());
+      save(write, { message: saved(record), undo: () => save(deleteRecord(scope, id)) });
+    },
+    update(event: BabyEvent, record: BabyRecord) {
+      save(updateRecord(scope, event.id, record), { message: saved(record) });
+    },
+    remove(event: BabyEvent) {
+      save(deleteRecord(scope, event.id), {
+        message: 'Registro excluído',
+        undo: () => save(restoreRecord(scope, event)),
+      });
+    },
+
+    startSleep() {
+      const now = Date.now();
+      const kind = suggestKind(now, timeZone);
+      save(startTimer(scope, 'sleep', now, { kind, kindSource: 'auto', wakings: {} }), {
+        message: 'Sono iniciado',
+        refused: TAKEN,
+      });
+    },
+    adjustSleep(timer: SleepTimer, startAt: number, kind: SleepKind) {
+      const chosen = kind !== timer.data.kind || timer.data.kindSource === 'user';
+      save(
+        updateTimer(scope, 'sleep', timer, {
+          startAt,
+          data: { ...timer.data, kind, kindSource: chosen ? 'user' : 'auto' },
+        }),
+        { message: 'Sono ajustado' },
+      );
+    },
+    startWaking(timer: SleepTimer) {
+      if (openWaking(timer)) return;
+      const wakings = {
+        ...timer.data.wakings,
+        [crypto.randomUUID()]: { startAt: Date.now(), endAt: null },
+      };
+      save(updateTimer(scope, 'sleep', timer, { data: { ...timer.data, wakings } }));
+    },
+    endWaking(timer: SleepTimer) {
+      const open = openWaking(timer);
+      if (!open) return;
+      const [id, waking] = open;
+      const endAt = Math.max(Date.now(), waking.startAt);
+      const wakings = { ...timer.data.wakings, [id]: { ...waking, endAt } };
+      save(updateTimer(scope, 'sleep', timer, { data: { ...timer.data, wakings } }));
+    },
+    finishSleep(timer: SleepTimer, record: RecordOf<'sleep'>) {
+      save(finishTimer(scope, timer, record), {
+        message: 'Sono salvo',
+        undo: () => save(resumeTimer(scope, 'sleep', timer), { refused: MOVED }),
+        refused: NOT_SAVED,
+      });
+    },
+
+    startNursing(side: Side) {
+      const now = Date.now();
+      save(startTimer(scope, 'nursing', now, { segments: nurseOn([], side, now) }), {
+        message: 'Mamada iniciada',
+        refused: TAKEN,
+      });
+    },
+    nurseOn(timer: NursingTimer, side: Side) {
+      const segments = nurseOn(timer.data.segments, side, Date.now());
+      save(updateTimer(scope, 'nursing', timer, { data: { segments } }));
+    },
+    pauseNursing(timer: NursingTimer) {
+      const segments = pauseNursing(timer.data.segments, Date.now());
+      if (segments.length > 0) save(updateTimer(scope, 'nursing', timer, { data: { segments } }));
+    },
+    finishNursing(timer: NursingTimer, record: RecordOf<'nursing'>) {
+      save(finishTimer(scope, timer, record), {
+        message: 'Mamada salva',
+        undo: () => save(resumeTimer(scope, 'nursing', timer), { refused: MOVED }),
+        refused: NOT_SAVED,
+      });
+    },
+
+    discard(kind: 'sleep' | 'nursing', timer: { eventId: string }) {
+      save(discardTimer(scope, kind, timer), { message: 'Cronômetro descartado, sem registro' });
+    },
+  };
+}
+export type RecordActions = ReturnType<typeof recordActions>;

@@ -17,12 +17,10 @@ import {
 import { z } from 'zod';
 import { childDetailsSchema, type Child, type ChildDetails } from '@/domain/family/child';
 import { familySchema, type Family } from '@/domain/family/family';
-import { database, notePendingWrites } from './database';
+import { database, write } from './database';
+import { guarded, type Fail, type Next } from './observe';
 
 export const PRIVACY_VERSION = 1;
-
-type Next<T> = (value: T) => void;
-type Fail = (error: Error) => void;
 
 const profileSchema = z.object({
   familyIds: z.array(z.string()),
@@ -38,26 +36,6 @@ export type ProfileState =
   /** Cadastro enviado, ainda sem confirmação do servidor. */
   | { kind: 'creating' }
   | { kind: 'ready'; profile: Profile };
-
-/** Converte exceção de leitura em erro do observador, em vez de derrubar o listener. */
-const guarded =
-  <S, T>(read: (snapshot: S) => T, next: Next<T>, fail: Fail) =>
-  (snapshot: S) => {
-    let value: T;
-    try {
-      value = read(snapshot);
-    } catch (error) {
-      fail(error instanceof Error ? error : new Error(String(error)));
-      return;
-    }
-    next(value);
-  };
-
-/** A tela não espera o servidor: sem internet, a promessa só resolve na reconexão. */
-function write(promise: Promise<void>): Promise<void> {
-  notePendingWrites();
-  return promise;
-}
 
 const familyRef = (familyId: string) => doc(database(), 'families', familyId);
 const childrenRef = (familyId: string) => collection(database(), 'families', familyId, 'children');

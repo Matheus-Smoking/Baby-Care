@@ -83,7 +83,7 @@ const setPending = (value: boolean) => {
  * O primeiro aviso de onSnapshotsInSync entra na fila depois da gravação local: só então é
  * verdade que a alteração está salva no aparelho.
  */
-export function notePendingWrites() {
+function notePendingWrites() {
   const db = current;
   if (!db) return;
   const mine = ++round;
@@ -102,6 +102,12 @@ function trackPending(db: Firestore, mine: number) {
     () => mine === round && setPending(false),
     () => mine === round && setPending(false), // sessão trocada ou encerrada
   );
+}
+
+/** A tela não espera o servidor: sem internet, a promessa só resolve na reconexão. */
+export function write(promise: Promise<void>): Promise<void> {
+  notePendingWrites();
+  return promise;
 }
 
 export const hasPendingWrites = () => pending;

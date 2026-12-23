@@ -1,10 +1,13 @@
 import { useId } from 'react';
+import { cx } from './tone';
 
 interface SegmentedControlProps<T extends string> {
   label: string;
   options: readonly { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
+  /** Muitas opções ou textos longos: duas por linha. */
+  columns?: 2;
 }
 
 /** Rádios nativos: teclado e leitor de tela funcionam sem código extra. */
@@ -13,12 +16,13 @@ export function SegmentedControl<T extends string>({
   options,
   value,
   onChange,
+  columns,
 }: SegmentedControlProps<T>) {
   const name = useId();
   return (
     <fieldset>
       <legend className="mb-1.5 font-semibold">{label}</legend>
-      <div className="flex gap-1 rounded-2xl bg-sunken p-1">
+      <div className={cx('gap-1 rounded-2xl bg-sunken p-1', columns ? 'grid grid-cols-2' : 'flex')}>
         {options.map((option) => (
           <label
             key={option.value}

@@ -122,6 +122,111 @@ service cloud.firestore {
         allow update: if isEditor(familyId) && validChild()
           && !changed().hasAny(['createdBy', 'createdAt']);
 
+        // Folga de 5 min para relógios adiantados. A mesma de src/domain/events/event.ts.
+        function pastInstant(value) {
+          return value is timestamp
+            && value >= timestamp.date(1970, 1, 1)
+            && value <= request.time + duration.value(5, 'm');
+        }
+        function childExists() {
+          return exists(/databases/$(database)/documents/families/$(familyId)/children/$(childId));
+        }
+        function timerPath(kind) {
+          return /databases/$(database)/documents/families/$(familyId)/children/$(childId)/timers/$(kind);
+        }
+        function validAudit(d) {
+          return d.updatedBy == request.auth.uid
+            && d.updatedAt == request.time
+            && d.schemaVersion == 1
+            && text(d.timeZone, 60)
+            && d.data is map;
+        }
+        function sleepKind(data) {
+          return data.keys().hasOnly(['kind', 'kindSource', 'wakings'])
+            && data.kind in ['nap', 'night']
+            && data.kindSource in ['auto', 'user']
+            && data.wakings is map && data.wakings.size() <= 50;
+        }
+        function nursingSegments(data) {
+          return data.keys().hasOnly(['segments'])
+            && data.segments is list
+            && data.segments.size() >= 1 && data.segments.size() <= 100;
+        }
+        function bottle(data) {
+          return data.keys().hasOnly(['amountMl', 'milk'])
+            && data.amountMl is int && data.amountMl >= 1 && data.amountMl <= 500
+            && data.milk in ['breast', 'formula', 'mixed', 'other'];
+        }
+        function diaper(data) {
+          return data.keys().hasOnly(['pee', 'poop', 'color', 'consistency'])
+            && data.pee is bool && data.poop is bool && (data.pee || data.poop)
+            && data.color in [null, 'yellow', 'green', 'brown', 'black', 'red', 'white']
+            && data.consistency in [null, 'liquid', 'soft', 'firm'];
+        }
+        function lasting(d) {
+          return pastInstant(d.endAt) && d.endAt > d.startAt
+            && d.endAt <= d.startAt + duration.value(48, 'h');
+        }
+
+        match /events/{eventId} {
+          function validEvent() {
+            let d = request.resource.data;
+            return d.keys().hasOnly(['type', 'startAt', 'endAt', 'timeZone', 'note', 'data',
+                'createdBy', 'createdAt', 'updatedBy', 'updatedAt', 'schemaVersion'])
+              && validAudit(d)
+              && pastInstant(d.startAt)
+              && (d.note == null || text(d.note, 500))
+              && ((d.type == 'sleep' && lasting(d) && sleepKind(d.data))
+                || (d.type == 'nursing' && lasting(d) && nursingSegments(d.data))
+                || (d.type == 'bottle' && d.endAt == null && bottle(d.data))
+                || (d.type == 'diaper' && d.endAt == null && diaper(d.data)));
+          }
+          // Quem encerra o cronômetro de outra pessoa mantém a autoria de quem iniciou.
+          function fromTimer() {
+            let d = request.resource.data;
+            let timer = get(timerPath(d.type)).data;
+            return d.type in ['sleep', 'nursing']
+              && timer.eventId == eventId
+              && timer.createdBy == d.createdBy
+              && timer.createdAt == d.createdAt;
+          }
+          allow read: if isMember(familyId);
+          allow create: if isEditor(familyId) && childExists() && validEvent()
+            && pastInstant(request.resource.data.createdAt)
+            && (request.resource.data.createdBy == request.auth.uid || fromTimer());
+          allow update: if isEditor(familyId) && validEvent()
+            && !changed().hasAny(['type', 'createdBy', 'createdAt']);
+          allow delete: if isEditor(familyId);
+        }
+
+        // Um cronômetro por tipo. Encerrar é desligar, e não apagar: assim um encerramento
+        // atrasado, feito sem internet, não derruba o cronômetro que outra pessoa já iniciou.
+        match /timers/{kind} {
+          function validTimer() {
+            let d = request.resource.data;
+            return d.keys().hasOnly(['eventId', 'active', 'startAt', 'timeZone', 'data',
+                'createdBy', 'createdAt', 'updatedBy', 'updatedAt', 'schemaVersion'])
+              && validAudit(d)
+              && d.eventId is string && d.eventId.matches('^[A-Za-z0-9]{20}$')
+              && d.active is bool
+              && pastInstant(d.startAt)
+              && pastInstant(d.createdAt)
+              && ((kind == 'sleep' && sleepKind(d.data))
+                || (kind == 'nursing' && nursingSegments(d.data)));
+          }
+          function startsNew() {
+            // Reservar o ID de um registro que já existe impediria de encerrar o cronômetro.
+            return request.resource.data.active
+              && request.resource.data.createdBy == request.auth.uid
+              && !exists(/databases/$(database)/documents/families/$(familyId)/children/$(childId)/events/$(request.resource.data.eventId));
+          }
+          allow read: if isMember(familyId);
+          allow create: if isEditor(familyId) && childExists() && validTimer() && startsNew();
+          allow update: if isEditor(familyId) && validTimer()
+            && (!changed().hasAny(['eventId', 'createdBy', 'createdAt'])
+              || (!resource.data.active && 'eventId' in changed() && startsNew()));
+        }
+
         match /media/{mediaId} {
           allow get: if isMember(familyId);
           allow create, update: if isEditor(familyId)

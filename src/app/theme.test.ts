@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { readTheme, setTheme, THEME_KEY } from './theme';
+import { readTheme, setNightMode, setTheme, THEME_KEY } from './theme';
 
 beforeEach(() => setTheme('system'));
 
@@ -28,4 +28,22 @@ test('armazenamento bloqueado não impede a troca', () => {
 
 test('script inicial usa a mesma chave', () => {
   expect(readFileSync('public/theme-init.js', 'utf8')).toContain(`'${THEME_KEY}'`);
+});
+
+test('modo noite escurece sem mudar a preferência, e volta ao fim', () => {
+  setTheme('light');
+  setNightMode(true);
+  setNightMode(true);
+  expect(document.documentElement.dataset.theme).toBe('night');
+  expect(readTheme()).toBe('light');
+  expect(localStorage.getItem(THEME_KEY)).toBe('light');
+  setNightMode(false);
+  expect(document.documentElement.dataset.theme).toBe('light');
+});
+
+test('escolha manual prevalece sobre o modo noite', () => {
+  setNightMode(true);
+  setTheme('dark');
+  setNightMode(false);
+  expect(document.documentElement.dataset.theme).toBe('dark');
 });

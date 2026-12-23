@@ -10,6 +10,8 @@ export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
+  // Cada navegador usa cerca de 500 MB.
+  workers: process.env.CI ? 3 : 2,
   retries: process.env.CI ? 1 : 0,
   expect: { timeout: 10_000 },
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
@@ -17,8 +19,16 @@ export default defineConfig({
   projects: [
     { name: 'site-celular', testMatch: 'site.spec.ts', use: { ...phone, baseURL: SITE } },
     { name: 'site-desktop', testMatch: 'site.spec.ts', use: { ...desktop, baseURL: SITE } },
-    { name: 'app-celular', testMatch: 'app.spec.ts', use: { ...phone, baseURL: APP } },
-    { name: 'app-desktop', testMatch: 'app.spec.ts', use: { ...desktop, baseURL: APP } },
+    {
+      name: 'app-celular',
+      testMatch: ['app.spec.ts', 'records.spec.ts'],
+      use: { ...phone, baseURL: APP },
+    },
+    {
+      name: 'app-desktop',
+      testMatch: ['app.spec.ts', 'records.spec.ts'],
+      use: { ...desktop, baseURL: APP },
+    },
   ],
   webServer: process.env.E2E_BASE_URL
     ? []

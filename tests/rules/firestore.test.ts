@@ -19,7 +19,7 @@ import {
   writeBatch,
   type Firestore,
 } from 'firebase/firestore';
-import { afterAll, beforeAll, beforeEach, describe, test } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 
 let env: RulesTestEnvironment;
 
@@ -313,6 +313,226 @@ describe('foto', () => {
     ));
   test('aceita foto perto do limite', () =>
     assertSucceeds(save('ana', { dataUrl: `data:image/jpeg;base64,${'A'.repeat(79_000)}` })));
+});
+
+describe('registros e cronômetros', () => {
+  const EVENTS = 'families/f/children/c/events';
+  const TIMERS = 'families/f/children/c/timers';
+  const ago = (minutes: number) => Timestamp.fromMillis(Date.now() - minutes * 60_000);
+  const bottle = (uid: string, extra = {}) => ({
+    type: 'bottle',
+    startAt: ago(10),
+    endAt: null,
+    timeZone: 'America/Sao_Paulo',
+    note: null,
+    data: { amountMl: 90, milk: 'formula' },
+    createdBy: uid,
+    createdAt: now(),
+    updatedBy: uid,
+    updatedAt: now(),
+    schemaVersion: 1,
+    ...extra,
+  });
+  const sleepData = { kind: 'nap', kindSource: 'auto', wakings: {} };
+  const sleep = (uid: string, extra = {}) =>
+    bottle(uid, { type: 'sleep', startAt: ago(60), endAt: ago(5), data: sleepData, ...extra });
+  const startedAt = ago(60);
+  /** Identificadores de cronômetro têm o formato gerado pelo Firestore. */
+  const eid = (name: string) => name.padEnd(20, '0');
+  const timer = (uid: string, eventId: string, extra = {}) => ({
+    eventId,
+    active: true,
+    startAt: startedAt,
+    timeZone: 'America/Sao_Paulo',
+    data: sleepData,
+    createdBy: uid,
+    createdAt: startedAt,
+    updatedBy: uid,
+    updatedAt: now(),
+    schemaVersion: 1,
+    ...extra,
+  });
+  const add = (uid: string, data: object, id = 'n') => setDoc(doc(as(uid), EVENTS, id), data);
+  const seed = (path: string, data: object) =>
+    env.withSecurityRulesDisabled((c) =>
+      setDoc(doc(c.firestore() as unknown as Firestore, path), data),
+    );
+
+  test('dono e cuidador criam, editam e excluem; leitor só lê; fora, nada', async () => {
+    for (const uid of ['ana', 'caio']) {
+      await assertSucceeds(add(uid, bottle(uid), uid));
+      const ref = doc(as(uid), EVENTS, uid);
+      await assertSucceeds(updateDoc(ref, { note: 'ok', updatedBy: uid, updatedAt: now() }));
+      await assertSucceeds(deleteDoc(ref));
+    }
+    await seed(`${EVENTS}/e`, bottle('ana'));
+    await assertSucceeds(getDocs(collection(as('vera'), EVENTS)));
+    await assertFails(add('vera', bottle('vera')));
+    await assertFails(
+      updateDoc(doc(as('vera'), EVENTS, 'e'), { note: 'x', updatedBy: 'vera', updatedAt: now() }),
+    );
+    await assertFails(deleteDoc(doc(as('vera'), EVENTS, 'e')));
+    await assertFails(getDocs(collection(as('intruso'), EVENTS)));
+    await assertFails(getDoc(doc(anonymous(), EVENTS, 'e')));
+    await assertFails(add('intruso', bottle('intruso')));
+    await assertFails(getDoc(doc(as('intruso'), TIMERS, 'sleep')));
+    await assertFails(setDoc(doc(as('intruso'), TIMERS, 'sleep'), timer('intruso', eid('x'))));
+    await assertFails(setDoc(doc(as('vera'), TIMERS, 'sleep'), timer('vera', eid('x'))));
+  });
+
+  test.each([
+    ['sono', sleep('ana')],
+    ['peito', sleep('ana', { type: 'nursing', data: { segments: [{ side: 'left' }] } })],
+    ['mamadeira no limite', bottle('ana', { data: { amountMl: 500, milk: 'other' } })],
+    [
+      'fralda',
+      bottle('ana', {
+        type: 'diaper',
+        data: { pee: true, poop: true, color: 'green', consistency: null },
+      }),
+    ],
+    ['relógio 4 min adiantado', bottle('ana', { startAt: ago(-4) })],
+  ])('aceita %s', (_, data) => assertSucceeds(add('ana', data)));
+
+  test.each([
+    ['tipo desconhecido', bottle('ana', { type: 'remedio' })],
+    ['campo extra', bottle('ana', { cpf: '0' })],
+    ['campo extra nos dados', bottle('ana', { data: { amountMl: 90, milk: 'other', x: 1 } })],
+    ['0 ml', bottle('ana', { data: { amountMl: 0, milk: 'other' } })],
+    ['501 ml', bottle('ana', { data: { amountMl: 501, milk: 'other' } })],
+    ['ml fracionado', bottle('ana', { data: { amountMl: 90.5, milk: 'other' } })],
+    ['mamadeira com fim', bottle('ana', { endAt: ago(1) })],
+    ['futuro', bottle('ana', { startAt: ago(-10) })],
+    ['nota longa', bottle('ana', { note: 'a'.repeat(501) })],
+    ['nota vazia', bottle('ana', { note: '' })],
+    ['autor falso', bottle('ana', { createdBy: 'caio' })],
+    ['editor falso', bottle('ana', { updatedBy: 'caio' })],
+    ['sono sem fim', sleep('ana', { endAt: null })],
+    ['sono invertido', sleep('ana', { startAt: ago(5), endAt: ago(60) })],
+    ['sono de 49 h', sleep('ana', { startAt: ago(49 * 60 + 5) })],
+    ['fim no futuro', sleep('ana', { endAt: ago(-10) })],
+    [
+      'despertares demais',
+      sleep('ana', {
+        data: {
+          ...sleepData,
+          wakings: Object.fromEntries(Array.from({ length: 51 }, (__, i) => [i, 1])),
+        },
+      }),
+    ],
+    ['peito sem trecho', sleep('ana', { type: 'nursing', data: { segments: [] } })],
+    [
+      'fralda sem nada',
+      bottle('ana', {
+        type: 'diaper',
+        data: { pee: false, poop: false, color: null, consistency: null },
+      }),
+    ],
+  ])('recusa %s', (_, data) => assertFails(add('ana', data)));
+
+  test('criança inexistente não recebe registro nem cronômetro', async () => {
+    const ghost = 'families/f/children/fantasma';
+    await assertFails(setDoc(doc(as('ana'), `${ghost}/events/e`), bottle('ana')));
+    await assertFails(setDoc(doc(as('ana'), `${ghost}/timers/sleep`), timer('ana', eid('e'))));
+  });
+
+  test('editar não troca tipo nem autoria', async () => {
+    await seed(`${EVENTS}/e`, bottle('ana'));
+    const ref = doc(as('caio'), EVENTS, 'e');
+    const audit = { updatedBy: 'caio', updatedAt: now() };
+    await assertSucceeds(updateDoc(ref, { ...audit, 'data.amountMl': 120 }));
+    await assertFails(updateDoc(ref, { ...audit, createdBy: 'caio' }));
+    await assertFails(updateDoc(ref, { ...audit, createdAt: ago(1) }));
+    await assertFails(updateDoc(ref, { ...audit, type: 'sleep', endAt: ago(1), data: sleepData }));
+  });
+
+  test('os dois encerram o mesmo sono: um só registro, com a autoria de quem iniciou', async () => {
+    await assertSucceeds(setDoc(doc(as('ana'), TIMERS, 'sleep'), timer('ana', eid('n'))));
+    const finish = async (uid: string) => {
+      const data = sleep('ana', { updatedBy: uid, createdAt: startedAt });
+      await assertSucceeds(add(uid, data, eid('n')));
+      await assertSucceeds(
+        updateDoc(doc(as(uid), TIMERS, 'sleep'), {
+          active: false,
+          updatedBy: uid,
+          updatedAt: now(),
+        }),
+      );
+    };
+    await finish('caio');
+    await finish('ana');
+    expect((await getDocs(collection(as('ana'), EVENTS))).size).toBe(1);
+  });
+
+  test('a autoria de outra pessoa só vale para o registro do cronômetro dela', async () => {
+    await seed(`${TIMERS}/sleep`, timer('ana', eid('n')));
+    const forged = sleep('ana', { updatedBy: 'caio', createdAt: startedAt });
+    await assertFails(add('caio', forged, 'outro'));
+    await assertFails(add('caio', { ...forged, createdAt: ago(3) }, eid('n')));
+    await assertFails(
+      add('caio', { ...forged, type: 'nursing', data: { segments: [{ side: 'left' }] } }, eid('n')),
+    );
+  });
+
+  test('cronômetro ativo não é substituído; encerrado, sim', async () => {
+    await assertSucceeds(setDoc(doc(as('ana'), TIMERS, 'sleep'), timer('ana', eid('um'))));
+    const caio = doc(as('caio'), TIMERS, 'sleep');
+    await assertFails(setDoc(caio, timer('caio', eid('dois'))));
+    await assertFails(updateDoc(caio, { createdBy: 'caio', updatedBy: 'caio', updatedAt: now() }));
+    await assertSucceeds(updateDoc(caio, { active: false, updatedBy: 'caio', updatedAt: now() }));
+    await assertFails(setDoc(caio, timer('ana', eid('dois'), { updatedBy: 'caio' })));
+    await assertSucceeds(setDoc(caio, timer('caio', eid('dois'))));
+    // Encerramento atrasado do primeiro sono não derruba o segundo.
+    await assertFails(
+      setDoc(doc(as('ana'), TIMERS, 'sleep'), timer('ana', eid('um'), { active: false })),
+    );
+    await assertFails(deleteDoc(caio));
+  });
+
+  test('alteração atrasada não se mistura ao cronômetro de outra pessoa', async () => {
+    await seed(`${TIMERS}/sleep`, timer('caio', eid('dois')));
+    const ref = doc(as('ana'), TIMERS, 'sleep');
+    const change = { data: { ...sleepData, kind: 'night' }, updatedBy: 'ana', updatedAt: now() };
+    await assertFails(updateDoc(ref, { ...change, eventId: eid('um') }));
+    await assertSucceeds(updateDoc(ref, { ...change, eventId: eid('dois') }));
+  });
+
+  test('desfazer o encerramento é tudo ou nada', async () => {
+    const undo = () => {
+      const db = as('ana');
+      const batch = writeBatch(db);
+      batch.delete(doc(db, EVENTS, eid('um')));
+      batch.update(doc(db, TIMERS, 'sleep'), {
+        eventId: eid('um'),
+        active: true,
+        updatedBy: 'ana',
+        updatedAt: now(),
+      });
+      return batch.commit();
+    };
+    await seed(`${EVENTS}/${eid('um')}`, sleep('ana'));
+    await seed(`${TIMERS}/sleep`, timer('caio', eid('dois')));
+    await assertFails(undo());
+    expect((await getDoc(doc(as('ana'), EVENTS, eid('um')))).exists()).toBe(true);
+    await seed(`${TIMERS}/sleep`, timer('ana', eid('um'), { active: false }));
+    await assertSucceeds(undo());
+  });
+
+  test('cronômetro inválido é recusado', async () => {
+    const start = (kind: string, extra: object) =>
+      setDoc(doc(as('ana'), TIMERS, kind), timer('ana', eid('e'), extra));
+    await assertFails(start('outro', {}));
+    await assertFails(start('nursing', {}));
+    await assertFails(start('sleep', { active: false }));
+    await assertFails(start('sleep', { startAt: ago(-10) }));
+    await assertFails(start('sleep', { extra: 1 }));
+    await assertFails(start('sleep', { startAt: Timestamp.fromMillis(-1) }));
+    await assertFails(start('sleep', { eventId: 'a/b' }));
+    await assertFails(start('sleep', { eventId: 'curto' }));
+    await seed(`${EVENTS}/${eid('existe')}`, bottle('ana'));
+    await assertFails(start('sleep', { eventId: eid('existe') }));
+    await assertSucceeds(start('sleep', {}));
+  });
 });
 
 test('perfil só muda a seleção; o aceite é imutável', async () => {

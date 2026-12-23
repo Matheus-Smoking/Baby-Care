@@ -46,3 +46,6 @@ export function civilDateAt(now: number, timeZone: string): CivilDate {
   );
   return `${fields.year}-${fields.month}-${fields.day}`;
 }
+
+export const addDays = (date: CivilDate, days: number): CivilDate =>
+  fromEpochDay(epochDay(date) + days);

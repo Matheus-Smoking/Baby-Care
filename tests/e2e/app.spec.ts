@@ -1,59 +1,15 @@
-import type { Page } from '@playwright/test';
-import { expect, expectUsable, test } from './support';
-
-const FIRESTORE = 'http://127.0.0.1:8080/v1/projects/demo-baby-care/databases/(default)/documents';
-const day = (offset: number) =>
-  new Date(Date.now() - 3 * 3_600_000 + offset * 86_400_000).toISOString().slice(0, 10);
-
-let counter = 0;
-const newEmail = () => `teste-${process.pid}-${Date.now()}-${counter++}@example.com`;
-
-/** Faz o que o dono do projeto faria no console. */
-async function allow(email: string) {
-  const response = await fetch(`${FIRESTORE}/access/${email}`, {
-    method: 'PATCH',
-    headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ fields: { enabled: { booleanValue: true } } }),
-  });
-  expect(response.ok).toBe(true);
-}
-
-async function signIn(page: Page, email: string, isNew = true) {
-  const popupPromise = page.waitForEvent('popup');
-  await page.getByRole('button', { name: 'Entrar com Google' }).click();
-  const popup = await popupPromise;
-  // A janela simulada só reage aos cliques depois de carregar os próprios scripts.
-  await popup.waitForLoadState('load');
-  if (isNew) {
-    await popup.locator('#add-account-button').click();
-    await popup.locator('#email-input').fill(email);
-    await popup.locator('#display-name-input').fill('Pessoa de Teste');
-    await popup.locator('#sign-in').click();
-  } else {
-    await popup.getByText(email).click();
-  }
-  await expect.poll(() => popup.isClosed(), { timeout: 10_000 }).toBe(true);
-}
-
-async function register(page: Page, email = newEmail()) {
-  await allow(email);
-  await page.goto('');
-  await signIn(page, email);
-  await page.getByLabel('Nome ou apelido').fill('Bebê Exemplo');
-  await page.getByLabel('Data de nascimento').fill(day(-45));
-  await page.getByText('Sou responsável pela criança').click();
-  await page.getByRole('button', { name: 'Começar' }).click();
-  await expect(page.getByRole('heading', { name: 'Bebê Exemplo' })).toBeVisible();
-  return email;
-}
-
-const firestoreDatabases = (page: Page) =>
-  page.evaluate(async () =>
-    (await indexedDB.databases()).map((d) => d.name).filter((n) => n?.startsWith('firestore')),
-  );
-
-const nav = (page: Page, name: string) =>
-  page.getByRole('navigation').getByRole('link', { name }).click();
+import {
+  allow,
+  day,
+  expect,
+  expectUsable,
+  firestoreDatabases,
+  nav,
+  newEmail,
+  register,
+  signIn,
+  test,
+} from './account';
 
 test('conta não liberada não passa', async ({ page }) => {
   await page.goto('');

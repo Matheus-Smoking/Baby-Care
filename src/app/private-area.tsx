@@ -28,17 +28,16 @@ import { NotAllowedScreen } from '@/features/auth/not-allowed-screen';
 import { ChildAvatar } from '@/features/child/child-avatar';
 import { ChildScreen, NewChildScreen } from '@/features/child/child-screen';
 import { OnboardingScreen } from '@/features/child/onboarding-screen';
-import { HomeScreen } from '@/features/home/home-screen';
 import { SettingsScreen } from '@/features/settings/settings-screen';
 import { ErrorState, Skeleton } from '@/ui/states';
 import { SyncStatus, type SyncState } from '@/ui/sync-status';
-import { useToast } from '@/ui/toast';
-import { NotFound } from './error-pages';
+import { HomeArea, useRecords } from './home-area';
 import { Shell } from './layout';
 import { ThemePicker } from './theme-picker';
 import { deviceTimeZone, useToday } from './use-now';
 import { useObserved, type Subscribe } from './use-observed';
 import { useOnline } from './use-online';
+import { useSave } from './use-save';
 
 async function leave() {
   try {
@@ -62,20 +61,6 @@ const once =
       active = false;
     };
   };
-
-/** Gravação recusada pelo servidor é desfeita na tela pelo Firestore; aqui avisamos o motivo. */
-function useSave() {
-  const toast = useToast();
-  return useCallback(
-    (write: Promise<void>, message?: string) => {
-      if (message) toast({ message });
-      write.catch(() =>
-        toast({ message: 'O servidor recusou a alteração e ela foi desfeita. Tente de novo.' }),
-      );
-    },
-    [toast],
-  );
-}
 
 function useSyncState(): SyncState {
   const online = useOnline();
@@ -174,7 +159,13 @@ function FamilyArea({ user, profile }: { user: AuthUser; profile: Profile }) {
       [activeFamilyId, activeChildId],
     ),
   );
-  const today = useToday(family.status === 'ready' ? family.value.timeZone : deviceTimeZone());
+  const timeZone = family.status === 'ready' ? family.value.timeZone : deviceTimeZone();
+  const today = useToday(timeZone);
+  const child =
+    children.status === 'ready'
+      ? (children.value.find(({ id }) => id === activeChildId) ?? children.value[0])
+      : undefined;
+  const records = useRecords(activeFamilyId, child?.id ?? activeChildId, timeZone, today);
 
   useEffect(() => {
     document.title = sync === 'offline-pending' ? 'Baby Care (alterações a enviar)' : 'Baby Care';
@@ -185,7 +176,6 @@ function FamilyArea({ user, profile }: { user: AuthUser; profile: Profile }) {
   if (family.status === 'loading' || children.status === 'loading')
     return <Skeleton label="Abrindo seus registros" />;
 
-  const child = children.value.find(({ id }) => id === activeChildId) ?? children.value[0];
   if (!child) return <Skeleton label="Abrindo seus registros" />;
 
   const { uid } = user;
@@ -193,16 +183,6 @@ function FamilyArea({ user, profile }: { user: AuthUser; profile: Profile }) {
   return (
     <Shell notice={sync === 'synced' || sync === 'pending' ? null : <SyncStatus state={sync} />}>
       <Routes>
-        <Route
-          index
-          element={
-            <HomeScreen
-              child={child}
-              today={today}
-              avatar={<ChildAvatar name={child.name} photo={image} />}
-            />
-          }
-        />
         <Route
           path="bebe"
           element={
@@ -214,14 +194,16 @@ function FamilyArea({ user, profile }: { user: AuthUser; profile: Profile }) {
               editable={canEdit(family.value.members[uid])}
               onSelect={(id) => save(selectChild(uid, id))}
               onSave={(details) =>
-                save(updateChild(uid, activeFamilyId, child.id, details), 'Perfil salvo')
+                save(updateChild(uid, activeFamilyId, child.id, details), {
+                  message: 'Perfil salvo',
+                })
               }
               onPhoto={(dataUrl) =>
                 save(
                   dataUrl
                     ? saveAvatar(uid, activeFamilyId, child.id, dataUrl)
                     : removeAvatar(activeFamilyId, child.id),
-                  dataUrl ? 'Foto salva' : 'Foto removida',
+                  { message: dataUrl ? 'Foto salva' : 'Foto removida' },
                 )
               }
             />
@@ -233,7 +215,7 @@ function FamilyArea({ user, profile }: { user: AuthUser; profile: Profile }) {
             <NewChildScreen
               today={today}
               onSubmit={(details) =>
-                save(addChild(uid, activeFamilyId, details), 'Criança adicionada')
+                save(addChild(uid, activeFamilyId, details), { message: 'Criança adicionada' })
               }
             />
           }
@@ -252,7 +234,20 @@ function FamilyArea({ user, profile }: { user: AuthUser; profile: Profile }) {
             />
           }
         />
-        <Route path="*" element={<NotFound />} />
+        <Route
+          path="*"
+          element={
+            <HomeArea
+              key={child.id}
+              scope={{ uid, familyId: activeFamilyId, childId: child.id, timeZone }}
+              child={child}
+              today={today}
+              avatar={<ChildAvatar name={child.name} photo={image} />}
+              editable={canEdit(family.value.members[uid])}
+              records={records}
+            />
+          }
+        />
       </Routes>
     </Shell>
   );
