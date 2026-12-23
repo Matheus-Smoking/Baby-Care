@@ -59,6 +59,9 @@ export default defineConfig(({ command, mode }) => {
   }
   const emulators = env.VITE_EMULATORS === 'true';
   if (emulators && mode === 'production') throw new Error('Emulador não pode ir para produção.');
+  if (emulators && !env.VITE_FIREBASE_PROJECT_ID?.startsWith('demo-')) {
+    throw new Error('O emulador só pode usar projeto "demo-".');
+  }
 
   return {
     base: BASE,
