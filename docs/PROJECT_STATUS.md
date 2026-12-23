@@ -2,14 +2,14 @@
 
 Atualizado em 23/12/2026.
 
-**Situação:** F0 implementada e testada localmente. A publicação depende de ligar o GitHub Pages no repositório.
+**Situação:** F0 publicada em https://matheus-smoking.github.io/Baby-Care/. A F1 aguarda a configuração do Firebase.
 
 ## Fases de entrega
 
 | Fase | Estado |
 |---|---|
 | Planejamento | Concluído e aprovado, com D1 a D4 |
-| **F0 Fundação** | Código concluído; falta confirmar o site no ar e a aprovação visual |
+| **F0 Fundação** | Concluída e publicada |
 | F1 Acesso | Próxima; depende do projeto Firebase |
 | F2 a F7 | Pendentes |
 
@@ -18,7 +18,7 @@ Atualizado em 23/12/2026.
 | Item | Estado |
 |---|---|
 | INF-1 Fundação | Concluído |
-| INF-2 CI e GitHub Pages | Workflow pronto; publicação pendente do Pages |
+| INF-2 CI e GitHub Pages | Concluído |
 | INF-4 Design system base | Concluído, exceto `SyncStatus` (F1) e `ChartFrame` (F5), que dependem de dados |
 | Demais itens do [plano](implementation/implementation-plan.md) | Pendentes |
 
@@ -33,6 +33,7 @@ Em 23/12/2026, Windows, Node 26:
 | `npm run check` | Aprovado; 39 testes de unidade |
 | `npm run build` | Aprovado; 103 KB gzip de JS inicial (limite 220) |
 | `npm run test:e2e` | 26 aprovados em 360 px e 1280 px, só Chromium |
+| O mesmo, com `E2E_BASE_URL` no site publicado (`97ccf84`) | 26 aprovados |
 
 Cobertos: limites de camada, três temas com verificação WCAG AA automática, toque mínimo de 48 px, recarga de rota, uso offline, foco e desfazer. **Não testado:** Safari, Firefox, aparelhos reais e instalação do PWA. LCP e INP não foram medidos.
 
@@ -51,10 +52,9 @@ Defeito corrigido: ao fechar um painel, o foco se perdia em vez de voltar ao bot
 
 ## Próximas tarefas
 
-1. Ligar o Pages: [SETUP.md, passo 5](SETUP.md#5-configurar-o-github).
-2. Criar o projeto Firebase, ativar Google, criar o Firestore e cadastrar as variáveis: passos 1 a 3 e 5.
-3. Instalar o Java 25.
-4. Iniciar a F1: login, regras, liberação de acesso e perfil da criança.
+1. Criar o projeto Firebase, ativar Google, criar o Firestore e cadastrar as variáveis: [SETUP.md](SETUP.md), passos 1 a 3 e 5.
+2. Instalar o Java 25.
+3. Iniciar a F1: login, regras, liberação de acesso e perfil da criança.
 
 ## Histórico
 
