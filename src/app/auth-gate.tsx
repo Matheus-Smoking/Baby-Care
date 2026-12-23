@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { isSharedDevice, observeUser, setSharedDevice, signInWithGoogle } from '@/data/auth';
 import { LoginScreen } from '@/features/auth/login-screen';
 import { ErrorState, Skeleton } from '@/ui/states';
+import { clearStored } from './device-store';
 import { useObserved } from './use-observed';
 
 // O Firestore só é baixado por quem entrou.
@@ -19,7 +20,10 @@ export function AuthGate() {
     if (!signedOut) return;
     // Recarregar descarta da memória tudo o que era da conta anterior, inclusive em outras abas.
     if (wasSignedIn) window.location.reload();
-    else void import('@/data/database').then((db) => db.clearLeftoverCache());
+    else {
+      clearStored();
+      void import('@/data/database').then((db) => db.clearLeftoverCache());
+    }
   }, [signedOut, wasSignedIn]);
 
   if (user.status === 'error') {

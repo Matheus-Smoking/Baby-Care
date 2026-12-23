@@ -2,7 +2,7 @@
 
 Aplicação web privada e gratuita para acompanhar sono, alimentação, fraldas, crescimento e rotina do bebê.
 
-> **Situação:** login, perfil do bebê, registros do dia a dia, convite para a família, backup, exclusão de dados, previsão de sono, histórico, relatórios, crescimento, marcos, alimentos e saúde (F5) prontos. Rotina e lembretes **ainda não existem**. Veja o [status](docs/PROJECT_STATUS.md).
+> **Situação:** login, perfil do bebê, registros do dia a dia, convite para a família, backup, exclusão de dados, previsão de sono, histórico, relatórios, crescimento, marcos, alimentos, saúde, descobertas, rotina, plano de sono, lembretes com o app aberto, registro por texto ou voz, sons e guias prontos. Aviso com o app fechado e importação de outros apps **não existem**. Veja o [status](docs/PROJECT_STATUS.md).
 
 ## Documentos
 

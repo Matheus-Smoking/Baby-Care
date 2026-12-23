@@ -158,6 +158,14 @@ Referência: [**Caderneta da Criança**, 7ª edição revisada, 2025](https://bv
 - **Alergênicos:** grupos citados pelo [CDC](https://www.cdc.gov/infant-toddler-nutrition/foods-and-drinks/when-what-and-how-to-introduce-solid-foods.html) e pelo [NHS](https://www.nhs.uk/conditions/anaphylaxis/). As palavras que ligam o texto digitado ao grupo são nossas.
 - **Sinais graves:** NHS, na mesma página, cuja revisão estava marcada para 21/06/2026. O número é o [SAMU 192](https://www.gov.br/saude/pt-br/composicao/saes/samu-192).
 
+### 7.4.2 Sono, rotina e ruído
+Lidas em 23/12/2026. Os textos do app são resumos próprios, com a fonte ao lado.
+- **Sono seguro:** [SBP](https://www.sbp.com.br/bebe-deve-dormir-de-barriga-para-cima-ou-de-lado-pediatras-reforcam-recomendacoes-para-o-sono-seguro/) e [CDC](https://www.cdc.gov/sudden-infant-death/sleep-safely/index.html).
+- **Adormecer e despertares:** [NHS](https://www.nhs.uk/baby/caring-for-a-newborn/helping-your-baby-to-sleep/) e [AAP](https://www.healthychildren.org/English/ages-stages/baby/sleep/Pages/Getting-Your-Baby-to-Sleep.aspx). Sinais de sono: [Cleveland Clinic](https://health.clevelandclinic.org/wake-windows-by-age).
+- **De duas sonecas para uma:** em geral entre 15 e 18 meses, segundo o [Boys Town](https://www.boystownhospital.org/knowledge-center/transitioning-two-naps-to-one).
+- **Ruído:** a pelo menos 2 m do berço e abaixo de 50 a 60 dB, segundo o [Nationwide](https://www.nationwidechildrens.org/babys-sleep-noise-machine-loud/) e o [Henry Ford](https://www.henryford.com/blog/2026/06/are-white-noise-machines-safe-for-your-baby). O app não mede decibéis e não oferece volume alto.
+- **Limites das descobertas e do planejador** (dias mínimos, mudança mínima) são escolhas nossas, não recomendações de saúde.
+
 ### 7.5 Privacidade
 A LGPD trata dado de saúde como sensível e exige que dados de crianças sigam seu melhor interesse, com consentimento de responsável como base típica. O art. 4º, I exclui o uso por pessoa natural para fins exclusivamente particulares [confirmar no texto oficial]. Aplicaremos as proteções mesmo assim. Não é parecer jurídico.
 

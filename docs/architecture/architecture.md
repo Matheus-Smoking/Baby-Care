@@ -32,7 +32,8 @@ A regra será verificada por lint. Funções de domínio recebem `now` e `timeZo
 ```text
 src/
   app/        rotas, provedores, layout, limites de erro
-  domain/     sleep/ feeding/ diapers/ growth/ milestones/ insights/ time/ events/
+  domain/     sleep/ growth/ milestones/ insights/ routine/ guides/ quick/ reminders/
+              sound/ pregnancy/ time/ events/ family/ reports/ backup/
   data/       firebase/ repositories/ export/
   features/   auth/ child/ home/ sleep/ feeding/ diapers/ health/ growth/
               milestones/ history/ reports/ routine/ family/ settings/ sounds/ guides/
@@ -51,7 +52,7 @@ access/{email}                      liberação manual (só console escreve)
 users/{uid}                         aceite de privacidade, familyIds, activeFamilyId, activeChildId
 families/{familyId}                 name, ownerId, members{uid: role}, names{uid: nome}, timeZone, joinedWith?, deletingAt?
   invites/{inviteId}                email, role, childId, invitedBy, invitedByName, createdAt
-  children/{childId}                name, birthDate, dueDate?, sexForCurves?, sleepSettings?, deletingAt?
+  children/{childId}                name, birthDate, dueDate?, sexForCurves?, sleepSettings?, careSettings?, routine?, sleepPlan?, deletingAt?
     events/{eventId}                registros (união por type)
     timers/{kind}                   cronômetro (ID fixo por tipo; `active` liga e desliga)
     milestones/{milestoneId}        title|null, achievedOn, note, photo; ID fixo nos marcos da Caderneta
@@ -71,9 +72,20 @@ families/{familyId}                 name, ownerId, members{uid: role}, names{uid
 | `measurement` | `weightG`, `heightMm`, `headMm`: inteiros ou `null`, ao menos um preenchido |
 | `temperature` | `tenths` (décimos de °C), `site` |
 | `medicine` | `name`, `dose`, `unit`, `nextAt\|null`, sempre informado pela pessoa |
-| `potty`, `activity`, `tummyTime`, `contraction` | campos mínimos por tipo |
+| `potty` | `pee`, `poop` |
+| `activity` | `name` |
+| `tummyTime`, `contraction` | vazio; valem início e fim |
 
 **Ajustes de sono:** `sleepSettings: {awake: {min, max}|null, adjust, naps|null, night: {start, end}|null}`, em minutos. Ausente ou `null` é tudo automático.
+
+**Outros ajustes da criança**, compartilhados pela família e ausentes até alguém salvar:
+- `careSettings: {hidden[], activities[]}`: atalhos escondidos e atividades criadas. Esconder não apaga registro.
+- `routine: {wake, bed, naps[{start, minutes}]}`: plano do dia, em minutos. Não entra na previsão.
+- `sleepPlan: {goal, startedOn, done[]}`: as respostas de saúde do questionário não são gravadas.
+
+As regras validam só o ajuste que mudou: validar todos de uma vez passaria do limite de 1.000 expressões por pedido. Por isso a restauração do backup grava os ajustes em dois pedidos.
+
+**Só no aparelho** (`app/device-store.ts`): lembretes, avisos já mostrados e descobertas dispensadas. São apagados ao sair da conta.
 
 **Decisões**
 - Instantes em UTC mais fuso IANA. `birthDate` é data civil (`AAAA-MM-DD`), nunca instante.
@@ -182,6 +194,13 @@ Método próprio, determinístico e versionado. Constantes abaixo são **heurís
 - **Offline:** `persistentLocalCache` com gerenciador de várias abas. Mostrar "salvo no aparelho" e "sincronizado" como estados distintos. Formulários não aguardam o servidor.
 - **Aparelho compartilhado:** opção de não manter dados locais.
 - **Orçamento:** JS inicial ≤ 220 KB gzip; gráficos, sons e guias sob demanda; LCP ≤ 2,5 s em 4G simulado.
+
+### Avisos, voz e sons
+- **Lembretes** existem só com o app aberto. Uma trava do navegador (`navigator.locks`) entrega cada aviso a uma única aba. O texto não cita remédio nem criança, porque aparece na tela bloqueada.
+- **Texto rápido** é interpretado no aparelho, por regras. O resultado abre o formulário normal como rascunho: as mesmas conferências valem e nada é salvo sem confirmação. Remédio por texto é recusado de propósito.
+- **Ditado** usa a API do navegador, que pode enviar o áudio ao fabricante. O aviso fica ao lado do botão.
+- **Sons** são calculados no aparelho e repetidos com as pontas misturadas, sem arquivo de áudio. O temporizador é agendado no próprio áudio.
+- **Impressão** usa a página e o CSS do navegador: nenhum dado passa por serviço de PDF.
 
 ## 8. Segurança
 

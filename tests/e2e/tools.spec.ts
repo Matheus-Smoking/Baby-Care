@@ -190,7 +190,7 @@ test('relatório para consulta: escolhe seções e imprime sem os botões', asyn
   const report = page.getByRole('article', { name: 'Relatório' });
   await expect(report).toContainText('Bebê Exemplo');
   await expect(report.getByRole('region', { name: 'Remédios' })).toBeVisible();
-  await page.getByLabel('Remédios').uncheck();
+  await page.getByRole('checkbox', { name: 'Remédios' }).uncheck();
   await expect(report.getByRole('region', { name: 'Remédios' })).toBeHidden();
   await expectUsable(page);
   await page.emulateMedia({ media: 'print' });
@@ -236,7 +236,7 @@ test('descobertas: aparece no início, leva aos registros e pode ser dispensada'
   await expect(card).toBeHidden();
 });
 
-test('guias: abrem, têm fonte e funcionam sem internet', async ({ page, context }) => {
+test('guias: abrem, têm fonte e funcionam sem internet', async ({ page, context, problems }) => {
   await register(page);
   await page.goto('#/guias');
   await expect(region(page, 'Sono seguro').getByRole('link')).toHaveCount(2);
@@ -247,4 +247,7 @@ test('guias: abrem, têm fonte e funcionam sem internet', async ({ page, context
   await page.goto('#/');
   await page.goto('#/guias');
   await expect(region(page, 'Sinais de sono')).toBeVisible();
+  // Sem internet, só a falta de conexão pode aparecer no console.
+  const expected = /ERR_INTERNET_DISCONNECTED|Could not reach Cloud Firestore/;
+  problems.splice(0, problems.length, ...problems.filter((p) => !expected.test(p)));
 });

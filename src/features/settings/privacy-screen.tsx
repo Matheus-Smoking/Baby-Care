@@ -6,7 +6,7 @@ const protectedFromAbuse = Boolean(import.meta.env.VITE_RECAPTCHA_SITE_KEY);
 const sections = [
   {
     title: 'O que guardamos',
-    text: 'Nome e e-mail da sua conta Google. Da criança: nome ou apelido, nascimento e, se você quiser, data prevista do parto, sexo e foto. Depois, os registros que você fizer: sono, alimentação, fraldas, medidas, temperatura, remédios, sintomas, conquistas e fotos. As fotos são reduzidas e perdem o local antes de sair do aparelho. Ao convidar alguém, guardamos o e-mail da pessoa até ela entrar, você cancelar ou criar outro convite depois de vencido.',
+    text: 'Nome e e-mail da sua conta Google. Da criança: nome ou apelido, nascimento e, se você quiser, data prevista do parto, sexo e foto. Depois, os registros que você fizer: sono, alimentação, ordenha, fraldas, atividades, contrações, medidas, temperatura, remédios, sintomas, conquistas e fotos. Também a rotina e o plano de sono, se você montar; as respostas sobre saúde do plano não são guardadas. As fotos são reduzidas e perdem o local antes de sair do aparelho. Ao convidar alguém, guardamos o e-mail da pessoa até ela entrar, você cancelar ou criar outro convite depois de vencido.',
   },
   {
     title: 'Para quê',
@@ -18,7 +18,7 @@ const sections = [
   },
   {
     title: 'No aparelho',
-    text: 'Uma cópia fica no navegador para funcionar sem internet. Ela é apagada quando você sai da conta. Em aparelho compartilhado, marque a opção na tela de entrada.',
+    text: 'Uma cópia fica no navegador para funcionar sem internet. Ela é apagada quando você sai da conta. Em aparelho compartilhado, marque a opção na tela de entrada. As escolhas de lembretes e as descobertas dispensadas ficam só no aparelho. Se você usar o ditado, o navegador pode enviar o áudio para a empresa que o faz; o Baby Care recebe só o texto.',
   },
   {
     title: 'Seus direitos',

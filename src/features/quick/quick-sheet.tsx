@@ -1,5 +1,5 @@
 import { Mic } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { QUICK_EXAMPLES, QUICK_MAX, type QuickResult } from '@/domain/quick/parse';
 import { Button } from '@/ui/button';
 import { Sheet } from '@/ui/dialog';
@@ -19,6 +19,8 @@ export function QuickSheet({ parse, onUnderstood, onClose }: QuickSheetProps) {
   const [text, setText] = useState('');
   const [question, setQuestion] = useState<string>();
   const [stop, setStop] = useState<(() => void) | null>(null);
+  // Voltar pelo aparelho fecha a folha sem passar pelos botões: o microfone para junto.
+  useEffect(() => () => stop?.(), [stop]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     stop?.();
@@ -37,12 +39,8 @@ export function QuickSheet({ parse, onUnderstood, onClose }: QuickSheetProps) {
     });
     setStop(() => cancel);
   };
-  const close = () => {
-    stop?.();
-    onClose();
-  };
   return (
-    <Sheet open onOpenChange={(open) => !open && close()} title="Escrever o que aconteceu">
+    <Sheet open onOpenChange={(open) => !open && onClose()} title="Escrever o que aconteceu">
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         <TextField
           label="Um registro por vez"

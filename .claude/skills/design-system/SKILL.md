@@ -22,6 +22,8 @@ Button, IconButton, Card, Sheet, Dialog, Field, Stepper, SegmentedControl, DateT
 - Informação de saúde leva `SourceLink`.
 
 - `FormSheet`: todo formulário de registro. Já trata aviso com "Salvar mesmo assim", toque duplo, saída sem salvar e exclusão.
+- `DraftNotice`: contexto que abre um `FormSheet` já preenchido por texto ou voz, com aviso do que foi entendido e sem excluir.
+- Impressão: `print:hidden` em navegação e controles; o papel é sempre claro.
 - `TypedConfirmDialog`: só para o que não tem volta. `ConfirmDialog` para o resto.
 - `TimelineItem` com `onClick` vira botão; sem ele, é só leitura.
 - Modo noite (`setNightMode`) liga durante o sono noturno e não altera a preferência salva.

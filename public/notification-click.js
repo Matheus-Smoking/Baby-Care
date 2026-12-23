@@ -4,6 +4,10 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     self.clients
       .matchAll({ type: 'window', includeUncontrolled: true })
-      .then(([open]) => (open ? open.focus() : self.clients.openWindow(self.registration.scope))),
+      .then((windows) => {
+        // Outros sites da mesma conta do GitHub dividem a origem.
+        const open = windows.find(({ url }) => url.startsWith(self.registration.scope));
+        return open ? open.focus() : self.clients.openWindow(self.registration.scope);
+      }),
   );
 });

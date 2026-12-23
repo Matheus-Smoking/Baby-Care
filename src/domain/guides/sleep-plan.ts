@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { daysBetween, type CivilDate } from '../time/civil-date';
+import { daysBetween, isCivilDate, type CivilDate } from '../time/civil-date';
 import type { SourceId } from './guides';
 
 /** Antes disso a fonte não orienta ensinar a dormir: o plano mostra só o básico. */
@@ -114,10 +114,13 @@ export function answerPlan(months: number, concerns: readonly ConcernId[], goal:
 }
 export const BASICS: readonly PlanStep[] = [SAFE, CUES];
 
+const STEP_IDS = new Set(Object.values(STEPS).flatMap((steps) => steps.map(({ id }) => id)));
+
 export const sleepPlanSchema = z.object({
   goal: goalSchema,
-  startedOn: z.string(),
-  done: z.array(z.string().min(1).max(20)).max(10),
+  startedOn: z.string().refine(isCivilDate),
+  /** Passo que não existe mais é ignorado, sem perder o plano. */
+  done: z.array(z.string()).transform((ids) => ids.filter((id) => STEP_IDS.has(id))),
 });
 export type SleepPlan = z.infer<typeof sleepPlanSchema>;
 

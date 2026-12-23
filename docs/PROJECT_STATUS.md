@@ -2,7 +2,7 @@
 
 Atualizado em 23/12/2026.
 
-**Situação:** F5 (histórico, relatórios, crescimento, marcos, alimentos e saúde) concluída, versão 0.6.0. **As regras do banco mudaram:** medidas, temperatura, remédio, refeição, conquistas e fotos só são aceitos depois de republicá-las no console. Histórico e relatórios funcionam sem isso. Site: https://matheus-smoking.github.io/Baby-Care/
+**Situação:** F6 e F7 concluídas, versão 0.7.0, menos dois itens que dependem do usuário: PUSH-1 e IMP-1. **As regras do banco mudaram:** republicá-las uma vez no console vale para F5, F6 e F7. Sem isso, são recusados medidas, temperatura, remédio, refeição, conquistas, fotos, ordenha, atividades, bruços, penico, contrações, atalhos, rotina e plano de sono. Site: https://matheus-smoking.github.io/Baby-Care/
 
 ## Fases de entrega
 
@@ -15,7 +15,8 @@ Atualizado em 23/12/2026.
 | **F3 Família e dados** | Código concluído; falta testar com dois celulares |
 | **F4 Sono inteligente** | Código concluído e medido com dados simulados; falta republicar as regras e medir com registros reais |
 | **F5 Acompanhamento** | Código concluído; falta republicar as regras e usar com registros reais |
-| F6 e F7 | Pendentes; a F6 aguarda aprovação |
+| **F6 Avançado** | Código concluído; falta republicar as regras e usar em celulares reais |
+| **F7 Refinamento** | CONT-1, PWA-2 e VOICE-1 concluídos; PUSH-1 e IMP-1 aguardam o usuário |
 
 ## Funcionalidades
 
@@ -46,8 +47,22 @@ Atualizado em 23/12/2026.
 | GROW-1 Crescimento | Concluído; curvas da OMS de 0 a 24 meses, depois só as medidas |
 | MILE-1 Marcos | Concluído; 48 marcos da Caderneta, até 42 meses |
 | FEED-3 Alimentação complementar | Concluído |
-| HLT-1 Temperatura e remédios | Concluído; sem lembrete, que é da F6 |
-| Demais itens do [plano](implementation/implementation-plan.md) | Pendentes |
+| HLT-1 Temperatura e remédios | Concluído |
+| INS-1 Descobertas | Concluído; 6 comparações entre duas semanas |
+| ROU-1 Rotina do dia | Concluído |
+| PLAN-1 Plano de sono | Concluído |
+| FEED-4 Ordenha | Concluído |
+| ACT-1 Atividades, bruços e penico | Concluído |
+| REP-2 Relatório para consulta | Concluído |
+| NOTIF-1 Lembretes | Concluído com o app aberto; notificação do sistema não testada em celular |
+| QUICK-1 Registro por texto | Concluído; remédio por texto é recusado de propósito |
+| SND-1 Sons | Concluído; tela bloqueada não testada em celular |
+| GUIDE-1 Guias | Concluído |
+| CONT-1 Contrações | Concluído |
+| VOICE-1 Ditado | Concluído; microfone real não testado |
+| PWA-2 Atalhos e instalação | Concluído; não testado em Android nem iPhone |
+| PUSH-1 Aviso com o app fechado | **Não feito:** exige serviço externo aprovado (decisão D3) |
+| IMP-1 Importar do Huckleberry | **Não feito:** exige um arquivo real exportado |
 
 Os horários e quantidades em `/#/componentes` são exemplos identificados na própria tela, que não aparece na navegação.
 
@@ -57,12 +72,12 @@ Em 23/12/2026, Windows, Node 26, só Chromium:
 
 | Comando | Resultado |
 |---|---|
-| `npm run check` | Aprovado; 237 testes de unidade e componente |
+| `npm run check` | Aprovado; 344 testes de unidade e componente |
 | `npm run build` | Aprovado; 136 KB gzip de JS inicial (limite 220). O Firestore, 166 KB, só carrega após o login |
-| `npm run test:rules` | 170 aprovados, a maioria tentativas proibidas |
+| `npm run test:rules` | 208 aprovados, a maioria tentativas proibidas |
 | `npm run test:e2e` | 92 aprovados no CI, em celular e desktop. No Windows de desenvolvimento, falta memória para a suíte |
 
-Cobertos na F1: conta não liberada, sessão após recarregar, dois aparelhos em sincronia, edição offline e envio posterior, saída com limpeza local, saída em outra aba, aparelho compartilhado, foto e segunda criança. Na F2: cronômetros após recarregar, despertar, troca de lado, repetição da mamadeira, edição, exclusão e desfazer, dia offline com recarga, encerramento em dois aparelhos, cronômetro inválido e separação entre crianças. Na F3: convite com duas contas, link reutilizado, mudança de papel, remoção, transferência, saída, backup com restauração, exclusão de criança e conta, e exclusão retomada. Na F4: recém-nascido só com faixa, previsão com histórico, explicação, comparação, ajustes com valores inválidos e volta ao automático. Na F5: registro de 6 meses atrás, noite inteira no histórico, relatórios iguais aos registros, medidas com percentil, conquista, refeição com foto e sintoma, temperatura e dose repetida. Os 1.350 percentis impressos nas tabelas da OMS foram recalculados, com diferença máxima de 0,00005%. **Não testado:** Safari, Firefox, aparelhos reais e instalação do PWA. LCP e INP não foram medidos.
+Cobertos na F1: conta não liberada, sessão após recarregar, dois aparelhos em sincronia, edição offline e envio posterior, saída com limpeza local, saída em outra aba, aparelho compartilhado, foto e segunda criança. Na F2: cronômetros após recarregar, despertar, troca de lado, repetição da mamadeira, edição, exclusão e desfazer, dia offline com recarga, encerramento em dois aparelhos, cronômetro inválido e separação entre crianças. Na F3: convite com duas contas, link reutilizado, mudança de papel, remoção, transferência, saída, backup com restauração, exclusão de criança e conta, e exclusão retomada. Na F4: recém-nascido só com faixa, previsão com histórico, explicação, comparação, ajustes com valores inválidos e volta ao automático. Na F5: registro de 6 meses atrás, noite inteira no histórico, relatórios iguais aos registros, medidas com percentil, conquista, refeição com foto e sintoma, temperatura e dose repetida. Na F6 e F7: atalhos, texto rápido, rotina, plano, contrações, lembrete único com duas abas, sons, impressão em A4, descobertas, guias sem internet e atalhos do ícone. Os 1.350 percentis impressos nas tabelas da OMS foram recalculados, com diferença máxima de 0,00005%. **Não testado:** Safari, Firefox, aparelhos reais e instalação do PWA. LCP e INP não foram medidos.
 
 ### Qualidade da previsão
 
@@ -122,7 +137,9 @@ Na F1, a revisão não achou falha de isolamento entre famílias. Corrigidos a p
 - `eslint-plugin-jsx-a11y` não suporta o ESLint 10; acessibilidade é verificada com axe.
 - Central de Ajuda do Huckleberry e Google Play não puderam ser lidas; os apps não foram testados diretamente.
 - Login por popup no PWA do iPhone: testar em aparelho real. Alternativa prevista: Google Identity Services.
-- Lembrete com app fechado não é garantido sem serviço adicional.
+- Lembrete só chega com o app aberto; em segundo plano o celular pode suspendê-lo. Horário fixo pode ir para o calendário.
+- Alguns celulares param o som quando a tela bloqueia. Comportamento por plataforma ainda não medido.
+- O ditado depende do navegador; o Firefox não tem, e o botão some.
 - O alerta de dose repetida só enxerga o que já chegou ao aparelho: sem internet, a dose dada por outra pessoa pode não aparecer.
 - Foto de refeição ou conquista ainda não baixada não abre sem internet.
 - Backup acima de 80 MB, cerca de 1.000 fotos, não é gerado; o app avisa.
@@ -137,12 +154,14 @@ Na F1, a revisão não achou falha de isolamento entre famílias. Corrigidos a p
 1. Republicar as regras: [SETUP.md](SETUP.md), passo 3, item 4.
 2. Enviar o convite e usar em dois celulares reais.
 3. Conferir o erro da previsão com duas semanas de registros reais e recalibrar, se preciso.
-4. Aprovar e iniciar a F6.
+4. Testar em Android e iPhone: instalação, notificação, som com a tela bloqueada, ditado e impressão.
+5. Decidir sobre o aviso com o app fechado (PUSH-1) e, se quiser importar, enviar um arquivo exportado (IMP-1).
 
 ## Histórico
 
 | Data | Entrega |
 |---|---|
+| 23/12/2026 | F6 e F7: descobertas, rotina, plano, ordenha, atividades, consulta, lembretes, texto e voz, sons, guias, contrações e instalação |
 | 23/12/2026 | F5: histórico, relatórios, crescimento, marcos, alimentos e saúde |
 | 23/12/2026 | F4: previsão de sono, ajustes e médias |
 | 23/12/2026 | F3: família, convites, backup e exclusão de dados |

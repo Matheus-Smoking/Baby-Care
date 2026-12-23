@@ -16,7 +16,8 @@ import {
 } from '@/features/settings/data-screen';
 import { downloadFile } from '@/ui/download';
 import { useErasure } from './erasure';
-import { accountSteps, LAST_BACKUP, startOver } from './leave';
+import { LAST_BACKUP } from './device-store';
+import { accountSteps, startOver } from './leave';
 import { useOnline } from './use-online';
 
 const formatDate = (at: number | string) =>

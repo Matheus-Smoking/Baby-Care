@@ -307,7 +307,7 @@ Siglas: **ARQ** arquiteto, **PM** produto, **UX** designer, **FE** frontend, **D
 - **Objetivo:** visualizar um dia possível.
 - **Descrição:** hora de acordar, sonecas e hora de dormir geram plano editável.
 - **Regras:** plano distinto da previsão; avisa quando as metas não cabem no dia.
-- **Dados:** `sleepSettings.routine`. **Componentes:** `features/routine`.
+- **Dados:** `routine`, no perfil da criança. **Componentes:** `features/routine`.
 - **Dependências:** SLP-3. **Agentes:** SONO, UX.
 - **Testes:** combinações impossíveis, meia-noite.
 - **Aceite:** ajuste recalcula sem sobrepor blocos.
@@ -352,7 +352,7 @@ Siglas: **ARQ** arquiteto, **PM** produto, **UX** designer, **FE** frontend, **D
 - **Objetivo:** avisar antes de sono, mamada ou remédio.
 - **Descrição:** aviso com o app aberto, silêncio programado e arquivo de calendário para horários fixos.
 - **Regras:** permissão só após ação; limitação em segundo plano descrita na tela; recalcula ao mudar previsão.
-- **Dados:** preferências por usuário. **Componentes:** configurações de aviso.
+- **Dados:** preferências por aparelho. **Componentes:** configurações de aviso.
 - **Dependências:** SLP-4. **Agentes:** FE, UX.
 - **Testes:** negada, aba duplicada, horário silencioso.
 - **Aceite:** sem aviso repetido nem promessa falsa.

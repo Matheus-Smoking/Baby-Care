@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  getDocFromServer,
   getDocsFromServer,
   orderBy,
   query,
@@ -9,11 +10,16 @@ import {
   Timestamp,
   writeBatch,
 } from 'firebase/firestore';
-import type { ExportedChild, RestorePlan } from '@/domain/backup/backup';
+import type {
+  BackupChild,
+  ChildSettings,
+  ExportedChild,
+  RestorePlan,
+} from '@/domain/backup/backup';
 import type { BabyRecord } from '@/domain/events/event';
 import type { Child } from '@/domain/family/child';
 import { database, write } from './database';
-import { childRef, newChild, savePhoto, updateChildSettings } from './family-repository';
+import { childRef, mediaRef, newChild, savePhoto, updateChildSettings } from './family-repository';
 import { milestonesRef, newMilestone, toMilestoneList } from './milestone-repository';
 import { eventsRef, stored, toEventList, type Place } from './record-repository';
 
@@ -71,6 +77,22 @@ const BATCH = 200;
 
 const hasPhoto = (event: BabyRecord) => event.type === 'solids' && event.data.photo;
 
+/** Completa o que está vazio no perfil: uma restauração interrompida termina ao ser repetida. */
+async function fillProfile(uid: string, familyId: string, child: BackupChild) {
+  const saved = await getDocFromServer(childRef(familyId, child.id));
+  const absent = <K extends keyof ChildSettings>(key: K) =>
+    child[key] && !saved.get(key) ? { [key]: child[key] } : {};
+  // Em dois pedidos: todos os ajustes num só passariam do limite das regras.
+  for (const change of [
+    { ...absent('sleepSettings'), ...absent('careSettings') },
+    { ...absent('routine'), ...absent('sleepPlan') },
+  ])
+    if (Object.keys(change).length > 0) await updateChildSettings(uid, familyId, child.id, change);
+  if (!child.photo) return;
+  const avatar = await getDocFromServer(mediaRef(familyId, child.id, 'avatar'));
+  if (!avatar.exists()) await savePhoto(uid, familyId, child.id, 'avatar', child.photo);
+}
+
 /**
  * Acrescenta só o que falta, com os identificadores originais: repetir não duplica.
  * As regras não deixam gravar em nome de outra pessoa, então quem restaura vira o autor.
@@ -85,18 +107,15 @@ export async function restore(
   for (const { child, isNew, missing, missingMilestones } of plans) {
     const place = { familyId, childId: child.id };
     if (isNew) {
-      const { sleepSettings, careSettings, routine, sleepPlan } = child;
+      const { sleepSettings, careSettings } = child;
       const data = {
         ...newChild(uid, child.details),
         ...(sleepSettings && { sleepSettings }),
         ...(careSettings && { careSettings }),
       };
       await write(setDoc(childRef(familyId, child.id), data));
-      // Em dois pedidos: todos os ajustes num só passariam do limite das regras.
-      if (routine ?? sleepPlan)
-        await updateChildSettings(uid, familyId, child.id, { routine, sleepPlan });
-      if (child.photo) await savePhoto(uid, familyId, child.id, 'avatar', child.photo);
     }
+    await fillProfile(uid, familyId, child);
     // As fotos vão antes: se parar no meio, repetir a restauração ainda encontra o que falta.
     const names = [
       ...missing.filter(hasPhoto).map(({ id }) => `e-${id}`),

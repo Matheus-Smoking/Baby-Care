@@ -3,7 +3,10 @@ import { z } from 'zod';
 import { clearStored, parseStored, readStored, writeStored } from './device-store';
 
 const schema = z.array(z.string());
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+});
 
 test('guarda e lê de volta', () => {
   writeStored('lista', ['a']);
@@ -22,4 +25,13 @@ test('limpar apaga só as preferências do aplicativo', () => {
   localStorage.setItem('baby-care:theme', 'dark');
   clearStored();
   expect(Object.keys(localStorage)).toEqual(['baby-care:theme']);
+});
+
+test('em aparelho compartilhado, nada fica depois de fechar o navegador', () => {
+  sessionStorage.setItem('baby-care:shared-device', '1');
+  writeStored('a', 1);
+  expect(localStorage).toHaveLength(0);
+  expect(readStored('a')).toBe('1');
+  clearStored();
+  expect(readStored('a')).toBeNull();
 });
