@@ -28,6 +28,6 @@ description: "Estratégia, casos obrigatórios e comandos de teste do Baby Care.
 - Defeito corrigido ganha teste de regressão.
 
 ## Comandos
-`npm run check` (formato, lint, tipos, unidade), `npm run build`, `npm run test:e2e` (exige build antes). `npm run test:rules` entra na F1.
+`npm run check` (formato, lint, tipos, unidade), `npm run build`, `npm run test:e2e` (exige `build` e `build:e2e` antes), `npm run test:rules`. Os dois últimos usam os emuladores (Java 25) nas mesmas portas: nunca ao mesmo tempo.
 Rode `check` em paralelo com `build` + `test:e2e`: não dependem um do outro.
 Informe o resultado real. Não executado não é aprovado.

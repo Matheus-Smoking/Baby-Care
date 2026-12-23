@@ -1,7 +1,7 @@
 {
   "name": "baby-care",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -16,19 +16,24 @@
     "check": "npm run format:check && npm run lint && npm run typecheck && npm test",
     "build": "tsc -b && vite build && node scripts/check-bundle.mjs",
     "preview": "vite preview --port 4173 --strictPort",
-    "test:e2e": "playwright test"
+    "test:e2e": "firebase emulators:exec --only auth,firestore --project demo-baby-care \"playwright test\"",
+    "build:e2e": "vite build --mode e2e --outDir dist-e2e",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-baby-care \"vitest run --config vitest.rules.config.ts\""
   },
   "dependencies": {
     "@fontsource-variable/figtree": "5.3.1",
     "@radix-ui/react-dialog": "1.3.6",
+    "firebase": "13.5.1",
     "lucide-react": "1.96.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-router": "8.5.5"
+    "react-router": "8.5.5",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
+    "@firebase/rules-unit-testing": "6.0.0",
     "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/dom": "10.4.2",
@@ -41,6 +46,8 @@
     "@vitejs/plugin-react": "6.4.0",
     "eslint": "10.17.0",
     "eslint-plugin-react-hooks": "7.1.1",
+    "fast-check": "5.0.1",
+    "firebase-tools": "16.0.1",
     "globals": "17.15.1",
     "jsdom": "31.3.0",
     "prettier": "3.10.3",

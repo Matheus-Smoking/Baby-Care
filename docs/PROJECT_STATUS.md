@@ -2,7 +2,7 @@
 
 Atualizado em 23/12/2026.
 
-**Situação:** F0 publicada em https://matheus-smoking.github.io/Baby-Care/. A F1 aguarda a configuração do Firebase.
+**Situação:** F1 (login, regras e perfil do bebê) pronta em código e testada com emuladores. Falta publicar as regras no Firebase, liberar o primeiro e-mail e testar em celulares reais. Site: https://matheus-smoking.github.io/Baby-Care/
 
 ## Fases de entrega
 
@@ -10,7 +10,7 @@ Atualizado em 23/12/2026.
 |---|---|
 | Planejamento | Concluído e aprovado, com D1 a D4 |
 | **F0 Fundação** | Concluída e publicada |
-| F1 Acesso | Próxima; depende do projeto Firebase |
+| **F1 Acesso** | Código concluído; falta validar em Android e iPhone reais |
 | F2 a F7 | Pendentes |
 
 ## Funcionalidades
@@ -19,25 +19,35 @@ Atualizado em 23/12/2026.
 |---|---|
 | INF-1 Fundação | Concluído |
 | INF-2 CI e GitHub Pages | Concluído |
-| INF-4 Design system base | Concluído, exceto `SyncStatus` (F1) e `ChartFrame` (F5), que dependem de dados |
+| INF-4 Design system base | Concluído, exceto `ChartFrame` (F5), que depende de dados |
+| INF-3 Firebase e repositórios | Concluído; regras aguardam publicação no console |
+| AUTH-1 Login com Google | Concluído no emulador; falta aparelho real |
+| AUTH-2 Liberação de acesso | Concluído |
+| CHILD-1 Família e perfil da criança | Concluído |
 | Demais itens do [plano](implementation/implementation-plan.md) | Pendentes |
 
-Os horários e quantidades em `/#/componentes` são exemplos identificados na própria tela. A vitrine sai da navegação quando o login entrar.
+Os horários e quantidades em `/#/componentes` são exemplos identificados na própria tela, que não aparece na navegação.
 
 ## Testes executados
 
-Em 23/12/2026, Windows, Node 26:
+Em 23/12/2026, Windows, Node 26, só Chromium:
 
 | Comando | Resultado |
 |---|---|
-| `npm run check` | Aprovado; 39 testes de unidade |
-| `npm run build` | Aprovado; 103 KB gzip de JS inicial (limite 220) |
-| `npm run test:e2e` | 26 aprovados em 360 px e 1280 px, só Chromium |
-| O mesmo, com `E2E_BASE_URL` no site publicado (`97ccf84`) | 26 aprovados |
+| `npm run check` | Aprovado; 81 testes de unidade e componente |
+| `npm run build` | Aprovado; 135 KB gzip de JS inicial (limite 220). O Firestore, 166 KB, só carrega após o login |
+| `npm run test:rules` | 51 aprovados, a maioria tentativas proibidas |
+| `npm run test:e2e` | 46 testes. No Windows, 40 passaram; os outros pararam por falta de memória da máquina (o navegador caiu). Resultado oficial: o do CI, que bloqueia a publicação se algum falhar |
 
-Cobertos: limites de camada, três temas com verificação WCAG AA automática, toque mínimo de 48 px, recarga de rota, uso offline, foco e desfazer. **Não testado:** Safari, Firefox, aparelhos reais e instalação do PWA. LCP e INP não foram medidos.
+Cobertos na F1: conta não liberada, sessão após recarregar, dois aparelhos em sincronia, edição offline e envio posterior, saída com limpeza local, saída em outra aba, aparelho compartilhado, foto e segunda criança. **Não testado:** login Google real, Safari, Firefox, aparelhos reais e instalação do PWA. LCP e INP não foram medidos.
 
-Defeito corrigido: ao fechar um painel, o foco se perdia em vez de voltar ao botão de origem.
+Uma revisão de segurança independente não achou falha de isolamento entre famílias. Corrigidos a partir dela e dos testes:
+
+- Aparelho compartilhado podia guardar a sessão de forma permanente após recarregar.
+- Conta liberada podia criar famílias sem limite ou incompletas.
+- Foto podia ser gravada em criança inexistente.
+- "Salvo no aparelho" aparecia antes de a gravação local terminar.
+- Ao sair, o botão de entrar surgia um instante antes da recarga.
 
 ## Problemas e lacunas conhecidos
 
@@ -46,19 +56,20 @@ Defeito corrigido: ao fechar um painel, o foco se perdia em vez de voltar ao bot
 - `eslint-plugin-jsx-a11y` não suporta o ESLint 10; acessibilidade é verificada com axe.
 - Central de Ajuda do Huckleberry e Google Play não puderam ser lidas; os apps não foram testados diretamente.
 - Licença das tabelas da OMS e textos da Caderneta da Criança: confirmar antes da F5.
-- Login por popup no PWA do iPhone: testar em aparelho real na F1.
+- Login por popup no PWA do iPhone: testar em aparelho real. Alternativa prevista: Google Identity Services.
 - Lembrete com app fechado não é garantido sem serviço adicional.
-- Java 25 ainda não instalado; necessário para testar as regras na F1.
+- Um editor da família pode criar crianças sem limite (ver arquitetura, seção 4).
 
 ## Próximas tarefas
 
-1. Criar o projeto Firebase, ativar Google, criar o Firestore e cadastrar as variáveis: [SETUP.md](SETUP.md), passos 1 a 3 e 5.
-2. Instalar o Java 25.
-3. Iniciar a F1: login, regras, liberação de acesso e perfil da criança.
+1. Publicar as regras e liberar o primeiro e-mail: [SETUP.md](SETUP.md), passos 3 e 4.
+2. Testar o login em Android e iPhone reais.
+3. Aprovar e iniciar a F2: registros do dia a dia.
 
 ## Histórico
 
 | Data | Entrega |
 |---|---|
+| 23/12/2026 | F1: login com Google, regras de acesso e perfil da criança |
 | 23/12/2026 | F0: projeto, design system, PWA, testes e CI |
 | 23/12/2026 | Agentes, skills, pesquisa, arquitetura, plano e documentação inicial |

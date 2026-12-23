@@ -28,19 +28,21 @@ O Firebase cria o cliente OAuth. O app pede apenas nome, e-mail e foto. Se a tel
 1. **Firestore Database → Criar banco**, edição Standard.
 2. Região: `southamerica-east1` (São Paulo). **Irreversível.**
 3. Inicie em **modo de produção**, que bloqueia tudo. Nunca use o modo de teste.
-4. As regras e índices serão entregues na F1. Até lá, mantenha tudo bloqueado.
+4. **Publique as regras do app:** abra a aba **Regras**, apague tudo, cole o conteúdo de [`firebase/firestore.rules`](../firebase/firestore.rules) e clique em **Publicar**. Repita sempre que esse arquivo mudar; o status avisa.
 
-## 4. Liberar seu acesso (na F1)
+## 4. Liberar seu acesso
 
-1. Crie a coleção `access`.
-2. Crie um documento cujo ID seja seu e-mail Google em minúsculas.
-3. Adicione `enabled` (boolean) igual a `true`.
+Na aba **Dados** do Firestore:
 
-Os outros cuidadores entrarão por convite no app.
+1. **Iniciar coleção**, com o ID `access`.
+2. No **ID do documento**, digite seu e-mail Google em minúsculas.
+3. Campo `enabled`, tipo **boolean**, valor `true`. Salve.
+
+Os outros cuidadores entrarão por convite no app (F3).
+
+Mudar `enabled` para `false` só impede **criar** família. Para bloquear quem já tem uma, desative a conta em **Authentication → Usuários**; o acesso atual pode durar até 1 hora.
 
 ## 5. Configurar o GitHub
-
-O passo 1 é necessário agora: sem ele o site não é publicado. As variáveis do passo 2 entram na F1.
 
 Repositório: [Matheus-Smoking/Baby-Care](https://github.com/Matheus-Smoking/Baby-Care), branch `master`.
 
@@ -53,6 +55,8 @@ Repositório: [Matheus-Smoking/Baby-Care](https://github.com/Matheus-Smoking/Bab
 | `VITE_FIREBASE_AUTH_DOMAIN` | `authDomain` |
 | `VITE_FIREBASE_PROJECT_ID` | `projectId` |
 | `VITE_FIREBASE_APP_ID` | `appId` |
+
+O build falha, dizendo qual variável, se alguma faltar ou estiver com formato errado.
 
 São identificadores públicos que vão para o navegador, por isso são *variables* e não *secrets*. Quem protege os dados são as regras.
 
@@ -79,19 +83,20 @@ No [Google Cloud](https://console.cloud.google.com/apis/credentials), abra a cha
 |---|---|---|
 | Node.js | 22 ou superior | 26.14.0 instalado |
 | Git | Sim | 2.55.0 instalado |
-| Java JDK | 25 ou superior, para o emulador do Firestore | **Não encontrado** |
-| Firebase CLI | Dependência do projeto na F1 | Não precisa instalar globalmente |
+| Java JDK | 25 ou superior, para o emulador do Firestore | 25.0.5 instalado |
+| Firebase CLI | Dependência do projeto | Não precisa instalar globalmente |
 | GitHub CLI | Opcional | Não encontrado |
 
 ## 9. Conferência
 
-- [ ] Projeto Spark sem Analytics
-- [ ] Google ativado e domínio autorizado
+- [x] Projeto Spark sem Analytics
+- [x] Google ativado e domínio autorizado
 - [ ] Firestore em `southamerica-east1`, em modo de produção
-- [ ] Pages usando GitHub Actions
-- [ ] Quatro variáveis cadastradas
-- [ ] JDK instalado
-- [ ] Acesso liberado para seu e-mail (F1)
+- [x] Pages usando GitHub Actions
+- [x] Quatro variáveis cadastradas
+- [x] JDK instalado
+- [ ] Regras publicadas
+- [ ] Acesso liberado para seu e-mail
 - [ ] Alerta de uso acompanhado no console
 
 ## Problemas comuns

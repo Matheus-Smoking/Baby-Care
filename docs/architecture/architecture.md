@@ -34,7 +34,7 @@ src/
   app/        rotas, provedores, layout, limites de erro
   domain/     sleep/ feeding/ diapers/ growth/ milestones/ insights/ time/ events/
   data/       firebase/ repositories/ export/
-  features/   auth/ onboarding/ home/ sleep/ feeding/ diapers/ health/ growth/
+  features/   auth/ child/ home/ sleep/ feeding/ diapers/ health/ growth/
               milestones/ history/ reports/ routine/ family/ settings/ sounds/ guides/
   ui/         design system: tokens, componentes, gráficos-base
 tests/        rules/ e2e/ fixtures/
@@ -48,13 +48,13 @@ Testes unitários ficam ao lado do código. Uma feature que precise de outra com
 
 ```text
 access/{email}                      liberação manual (só console escreve)
-users/{uid}                         preferências, aceite de privacidade, familyIds, activeFamilyId
-families/{familyId}                 name, ownerId, members{uid: role}, memberIds[], timeZone
+users/{uid}                         aceite de privacidade, familyIds, activeFamilyId, activeChildId
+families/{familyId}                 name, ownerId, members{uid: role}, timeZone
   children/{childId}                name, birthDate, dueDate?, sexForCurves?, sleepSettings
     events/{eventId}                registros (união por type)
     timers/{kind}                   cronômetro ativo (ID fixo por tipo)
     milestones/{milestoneId}        achievedOn, note
-    media/{mediaId}                 imagem pequena comprimida
+    media/{mediaId}                 imagem pequena comprimida; `avatar` é a foto
 invites/{inviteId}                  familyId, email, role, expiresAt, usedBy?
 ```
 
@@ -100,7 +100,9 @@ Estimativa própria, com 30 registros por dia: a tela inicial observa 36 h de ev
 
 `signInWithRedirect` não será usado: o domínio de autenticação difere de `github.io`, situação afetada pelo bloqueio de armazenamento de terceiros. Proxy reverso não é possível no Pages.
 
-**Quem pode entrar.** Como o site é público, qualquer conta Google consegue autenticar. Propomos que criar família exija documento em `access/{email}`, cadastrado pelo dono no console, e que os demais entrem por convite. Assim terceiros não consomem a cota.
+**Quem pode entrar.** Como o site é público, qualquer conta Google consegue autenticar. Criar família exige documento em `access/{email}`, cadastrado pelo dono no console; os demais entrarão por convite (F3). Família, primeira criança e perfil só nascem no mesmo lote, uma família por conta. Assim terceiros não consomem a cota. A foto da conta Google não é guardada.
+
+**Risco aceito:** regras não contam documentos, então um editor da família pode criar crianças sem limite. Só entram pessoas de confiança.
 
 ## 5. Autorização
 

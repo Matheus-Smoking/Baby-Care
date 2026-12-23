@@ -2,7 +2,7 @@
 
 Aplicação web privada e gratuita para acompanhar sono, alimentação, fraldas, crescimento e rotina do bebê.
 
-> **Situação:** a base (F0) está pronta. Login e registros **ainda não existem**. Veja o [status](docs/PROJECT_STATUS.md).
+> **Situação:** login com Google e perfil do bebê (F1) prontos. Registros do dia a dia **ainda não existem**. Veja o [status](docs/PROJECT_STATUS.md).
 
 ## Documentos
 
@@ -24,7 +24,7 @@ O site estático roda no GitHub Pages e conversa direto com o Firebase. O acesso
 
 ## Instalar localmente
 
-Requer Node.js 22 ou superior.
+Requer Node.js 22 ou superior e, para os testes com emulador, Java 25. Copie `.env.example` para `.env.local` e preencha com a configuração web do Firebase.
 
 ```bash
 npm ci
@@ -39,7 +39,8 @@ Abra `http://localhost:5173/Baby-Care/`.
 |---|---|
 | `npm run check` | Formato, lint com limites de camada, tipos e testes de unidade |
 | `npm run build` | Build de produção e limite de tamanho do JavaScript |
-| `npm run test:e2e` | Testes no navegador sobre o build, em celular e desktop |
+| `npm run test:rules` | Regras de segurança no emulador, inclusive tentativas proibidas |
+| `npm run build:e2e` e `npm run test:e2e` | Testes no navegador, em celular e desktop, com login no emulador |
 
 Na primeira vez, rode `npx playwright install chromium`.
 

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { ESLint } from 'eslint';
-import { expect, test } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
 
 const eslint = new ESLint();
 const violations = async (filePath: string, code: string) => {
@@ -9,6 +9,9 @@ const violations = async (filePath: string, code: string) => {
     .map((m) => m.ruleId)
     .filter((id) => id?.startsWith('no-restricted'));
 };
+
+// O primeiro uso carrega o TypeScript e os plugins.
+beforeAll(() => violations('src/domain/a.ts', ''), 60_000);
 
 test.each([
   ['src/domain/sleep/a.ts', `import 'react';`],

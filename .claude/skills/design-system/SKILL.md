@@ -14,8 +14,8 @@ description: "Tokens, componentes, linguagem visual e textos do Baby Care. Use a
 - Temas claro, escuro e **noite** (baixo brilho, sem branco puro).
 
 ## Componentes base
-Button, IconButton, Card, Sheet, Dialog, Field, Stepper, SegmentedControl, DateTimeField, Timer, DayRing, TimelineItem, StatTile, EmptyState, ErrorState, Skeleton, Toast. Vitrine em `/#/componentes`.
-Ainda não criados: SyncStatus (F1) e ChartFrame (F5).
+Button, IconButton, Card, Sheet, Dialog, Field, Stepper, SegmentedControl, DateTimeField, Timer, DayRing, TimelineItem, StatTile, EmptyState, ErrorState, Skeleton, Toast, Checkbox, SyncStatus. Vitrine em `/#/componentes`.
+Ainda não criado: ChartFrame (F5).
 
 ## Regras
 - Uma ação principal por tela.

@@ -1,0 +1,141 @@
+rules_version = '2';
+
+// Negação por padrão: só passa o que está liberado aqui.
+// Toda mudança exige teste em tests/rules, inclusive das tentativas proibidas.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    // Lista de liberação: só o dono do projeto escreve, pelo console.
+    function accessPath() {
+      return /databases/$(database)/documents/access/$(request.auth.token.email.lower());
+    }
+    function hasAccess() {
+      return signedIn() && exists(accessPath()) && get(accessPath()).data.enabled == true;
+    }
+
+    function familyPath(familyId) {
+      return /databases/$(database)/documents/families/$(familyId);
+    }
+    function userPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+    function role(familyId) {
+      return get(familyPath(familyId)).data.members.get(request.auth.uid, 'none');
+    }
+    function isMember(familyId) {
+      return signedIn() && role(familyId) in ['owner', 'caregiver', 'viewer'];
+    }
+    function isEditor(familyId) {
+      return signedIn() && role(familyId) in ['owner', 'caregiver'];
+    }
+    // Família e primeira criança nascem no mesmo lote: é preciso ver o estado depois dele.
+    function isEditorAfter(familyId) {
+      return signedIn()
+        && getAfter(familyPath(familyId)).data.members.get(request.auth.uid, 'none')
+          in ['owner', 'caregiver'];
+    }
+
+    function text(value, max) {
+      return value is string && value.size() > 0 && value.size() <= max;
+    }
+    function civilDate(value) {
+      return value is string
+        && value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && timestamp.date(int(value[0:4]), int(value[5:7]), int(value[8:10])) is timestamp;
+    }
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    match /access/{email} {
+      allow get: if signedIn() && email == request.auth.token.email.lower();
+    }
+
+    match /users/{uid} {
+      function validUser() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['familyIds', 'activeFamilyId', 'activeChildId',
+            'privacyVersion', 'privacyAcceptedAt', 'createdAt', 'updatedAt', 'schemaVersion'])
+          && d.keys().hasAll(['familyIds', 'activeFamilyId', 'activeChildId',
+            'privacyVersion', 'privacyAcceptedAt', 'createdAt', 'updatedAt', 'schemaVersion'])
+          && d.familyIds is list && d.familyIds.size() <= 10
+          && text(d.activeFamilyId, 64)
+          && text(d.activeChildId, 64)
+          && d.privacyVersion is int
+          && d.updatedAt == request.time
+          && d.schemaVersion == 1;
+      }
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create: if hasAccess() && request.auth.uid == uid && validUser()
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.privacyAcceptedAt == request.time
+        && request.resource.data.familyIds == [request.resource.data.activeFamilyId]
+        && getAfter(familyPath(request.resource.data.activeFamilyId)).data.ownerId == uid
+        && existsAfter(/databases/$(database)/documents/families/$(request.resource.data.activeFamilyId)/children/$(request.resource.data.activeChildId));
+      allow update: if signedIn() && request.auth.uid == uid && validUser()
+        && changed().hasOnly(['activeFamilyId', 'activeChildId', 'updatedAt']);
+    }
+
+    match /families/{familyId} {
+      allow get: if signedIn() && request.auth.uid in resource.data.members;
+      // Uma família por conta, e só junto com o perfil e a primeira criança.
+      allow create: if hasAccess()
+        && !exists(userPath())
+        && getAfter(userPath()).data.activeFamilyId == familyId
+        && request.resource.data.keys().hasOnly(['name', 'ownerId', 'members', 'timeZone',
+          'createdAt', 'updatedAt', 'schemaVersion'])
+        && text(request.resource.data.name, 60)
+        && text(request.resource.data.timeZone, 60)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.members == {request.auth.uid: 'owner'}
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.schemaVersion == 1;
+      // Convites, papéis e exclusão entram na F3.
+
+      match /children/{childId} {
+        function validChild() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['name', 'birthDate', 'dueDate', 'sexForCurves',
+              'createdBy', 'createdAt', 'updatedBy', 'updatedAt', 'schemaVersion'])
+            && d.keys().hasAll(['dueDate', 'sexForCurves'])
+            && text(d.name, 40)
+            && civilDate(d.birthDate)
+            // Um dia de folga: em alguns fusos já é amanhã em relação ao UTC.
+            && timestamp.date(int(d.birthDate[0:4]), int(d.birthDate[5:7]),
+                int(d.birthDate[8:10])) <= request.time + duration.value(1, 'd')
+            && (d.dueDate == null || civilDate(d.dueDate))
+            && (d.sexForCurves == null || d.sexForCurves in ['female', 'male'])
+            && d.updatedBy == request.auth.uid
+            && d.updatedAt == request.time
+            && d.schemaVersion == 1;
+        }
+        allow read: if isMember(familyId);
+        allow create: if isEditorAfter(familyId) && validChild()
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time;
+        allow update: if isEditor(familyId) && validChild()
+          && !changed().hasAny(['createdBy', 'createdAt']);
+
+        match /media/{mediaId} {
+          allow get: if isMember(familyId);
+          allow create, update: if isEditor(familyId)
+            && mediaId == 'avatar'
+            && exists(/databases/$(database)/documents/families/$(familyId)/children/$(childId))
+            && request.resource.data.keys().hasOnly(['dataUrl', 'updatedBy', 'updatedAt'])
+            && request.resource.data.dataUrl is string
+            && request.resource.data.dataUrl.size() <= 80000
+            && request.resource.data.dataUrl.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
+            && request.resource.data.updatedBy == request.auth.uid
+            && request.resource.data.updatedAt == request.time;
+          allow delete: if isEditor(familyId);
+        }
+      }
+    }
+  }
+}

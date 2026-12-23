@@ -10,7 +10,7 @@ description: "Build, GitHub Actions, base path, PWA e verificação no GitHub Pa
 - Fonte do Pages: **GitHub Actions**.
 
 ## Workflow
-`.github/workflows/ci.yml`: `check` e `build` (build + ponta a ponta) em paralelo; `deploy` depende dos dois e publica o mesmo artefato testado. `test:rules` entra na F1.
+`.github/workflows/ci.yml`: `check`, `rules` (regras no emulador) e `build` (build + ponta a ponta) em paralelo; `deploy` depende dos três e publica o mesmo artefato testado. As regras do Firestore são publicadas à parte, pelo dono.
 
 - Pull request executa testes e não publica.
 - Permissões: `contents: read`; o job de deploy recebe `pages: write` e `id-token: write`.
