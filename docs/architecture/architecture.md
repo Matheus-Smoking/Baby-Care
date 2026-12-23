@@ -1,0 +1,182 @@
+# Arquitetura
+
+Estado: **proposta, aguardando aprovação**. Nada foi implementado.
+
+## 1. Visão geral
+
+```mermaid
+flowchart LR
+  U[Celular / desktop] --> P[SPA PWA<br/>GitHub Pages]
+  P --> D[Domínio puro<br/>cálculos e previsões]
+  P --> R[Repositórios]
+  R --> C[(Cache local<br/>IndexedDB)]
+  C <--> F[(Firestore<br/>Security Rules)]
+  P --> A[Firebase Auth<br/>Google]
+  G[GitHub Actions] -->|testes e build| P
+```
+
+Não há servidor próprio. A autorização real acontece nas Security Rules; a interface apenas reflete permissões.
+
+## 2. Camadas e dependências
+
+| Camada | Pode importar | Não pode |
+|---|---|---|
+| `domain/` | nada além de Zod e datas | React, Firebase, DOM, relógio global |
+| `data/` | `domain`, Firebase | React |
+| `features/` | `domain`, `data`, `ui` | outra feature, Firebase direto |
+| `ui/` | nada do projeto | regra de negócio |
+| `app/` | todas | regra de negócio |
+
+A regra será verificada por lint. Funções de domínio recebem `now` e `timeZone` como parâmetros.
+
+```text
+src/
+  app/        rotas, provedores, layout, limites de erro
+  domain/     sleep/ feeding/ diapers/ growth/ milestones/ insights/ time/ events/
+  data/       firebase/ repositories/ export/
+  features/   auth/ onboarding/ home/ sleep/ feeding/ diapers/ health/ growth/
+              milestones/ history/ reports/ routine/ family/ settings/ sounds/ guides/
+  ui/         design system: tokens, componentes, gráficos-base
+tests/        rules/ e2e/ fixtures/
+firebase/     firestore.rules, firestore.indexes.json
+.github/workflows/
+```
+
+Testes unitários ficam ao lado do código. Uma feature que precise de outra compartilha via `domain` ou `ui`.
+
+## 3. Modelo de dados
+
+```text
+access/{email}                      liberação manual (só console escreve)
+users/{uid}                         preferências, aceite de privacidade, familyIds, activeFamilyId
+families/{familyId}                 name, ownerId, members{uid: role}, memberIds[], timeZone
+  children/{childId}                name, birthDate, dueDate?, sexForCurves?, sleepSettings
+    events/{eventId}                registros (união por type)
+    timers/{kind}                   cronômetro ativo (ID fixo por tipo)
+    milestones/{milestoneId}        achievedOn, note
+    media/{mediaId}                 imagem pequena comprimida
+invites/{inviteId}                  familyId, email, role, expiresAt, usedBy?
+```
+
+**Evento comum:** `type`, `startAt`, `endAt|null`, `timeZone`, `note?`, `createdBy`, `createdAt`, `updatedBy`, `updatedAt`, `schemaVersion`, `data`.
+
+| `type` | `data` |
+|---|---|
+| `sleep` | `kind: nap\|night`, `kindSource: auto\|user`, `wakings{id: {startAt, endAt}}`, `place?`, `mood?` |
+| `nursing` | `segments[{side, startAt, endAt}]` |
+| `bottle` | `amountMl`, `milk: breast\|formula\|mixed\|other` |
+| `solids` | `foods[{name, reaction?}]`, `allergySymptoms?` |
+| `pumping` | `leftMl?`, `rightMl?`, `totalMl` |
+| `diaper` | `pee`, `poop`, `color?`, `consistency?` |
+| `measurement` | `weightG?`, `heightMm?`, `headMm?` |
+| `temperature` | `celsius`, `site?` |
+| `medicine` | `name`, `dose`, `unit`, `nextAt?` |
+| `potty`, `activity`, `tummyTime`, `contraction` | campos mínimos por tipo |
+
+**Decisões**
+- Instantes em UTC mais fuso IANA. `birthDate` é data civil (`AAAA-MM-DD`), nunca instante.
+- Unidades canônicas inteiras (ml, g, mm). Conversão só na tela.
+- A noite pertence à **data em que começou**. Totais por dia civil repartem minutos; contagem não duplica.
+- Uma coleção `events` serve linha do tempo, filtros e exportação sem duplicar regras.
+- Exclusão é definitiva, com "Desfazer" imediato que recria o mesmo ID.
+- Não armazenamos sobrenome, documento, endereço ou localização. Nome pode ser apelido.
+
+### Cronômetros sem duplicidade
+`timers/sleep` tem ID fixo e guarda o `eventId` definitivo. Encerrar grava, em lote, o evento com esse ID e remove o cronômetro. Se dois cuidadores encerrarem ao mesmo tempo, ambos escrevem o mesmo documento. O lote funciona offline. Limitação aceita: dois inícios simultâneos offline ficam com a última gravação, e a interface avisa quando o início mudar.
+
+### Leituras e cota
+Estimativa própria, com 30 registros por dia: a tela inicial observa 36 h de eventos (cerca de 45 documentos) e sonos de 14 dias (cerca de 100). Com 60 aberturas por dia na família, são perto de **9 mil leituras, ante 50 mil disponíveis**. Um mês de histórico custa cerca de 900 leituras. Assinaturas ficam compartilhadas durante a sessão. Se o consumo real passar de 50% da cota, avaliar documento-resumo diário; não antecipar essa complexidade.
+
+Índice composto previsto: `events(type ASC, startAt DESC)`.
+
+## 4. Autenticação com Firebase
+
+1. `signInWithPopup` com `GoogleAuthProvider`, apenas escopos básicos (nome, e-mail, foto).
+2. Persistência local; `onAuthStateChanged` restaura a sessão antes de decidir a rota.
+3. Estados explícitos: `loading`, `signedOut`, `signedIn`, `notAllowed`, `error`.
+4. Popup bloqueado ou fechado: mensagem clara e nova tentativa por toque.
+5. Alternativa se o popup falhar no PWA de iPhone: Google Identity Services com `signInWithCredential`. **Validar em aparelho real na F1.**
+6. Ao sair: confirmar se houver gravações pendentes, encerrar listeners, limpar cache local e recarregar.
+
+`signInWithRedirect` não será usado: o domínio de autenticação difere de `github.io`, situação afetada pelo bloqueio de armazenamento de terceiros. Proxy reverso não é possível no Pages.
+
+**Quem pode entrar.** Como o site é público, qualquer conta Google consegue autenticar. Propomos que criar família exija documento em `access/{email}`, cadastrado pelo dono no console, e que os demais entrem por convite. Assim terceiros não consomem a cota.
+
+## 5. Autorização
+
+| Ação | owner | caregiver | viewer | fora |
+|---|---|---|---|---|
+| Ler dados | ✓ | ✓ | ✓ | ✗ |
+| Criar, editar e excluir registros | ✓ | ✓ | ✗ | ✗ |
+| Editar perfil da criança | ✓ | ✓ | ✗ | ✗ |
+| Convidar, remover, mudar papel | ✓ | ✗ | ✗ | ✗ |
+| Excluir criança ou família | ✓ | ✗ | ✗ | ✗ |
+
+As regras negam tudo por padrão e validam: associação à família, tipos e limites, campos permitidos, `createdBy` imutável, `updatedBy == request.auth.uid` e `updatedAt == request.time`.
+
+**Convite:** ID aleatório de 128 bits, vinculado a e-mail verificado, validade de 72 h e uso único. A entrada é um lote: marca o convite como usado e adiciona somente o próprio `uid`, com o papel do convite. `getAfter` garante que as duas gravações ocorram juntas. Convites não são listáveis por terceiros. O dono compartilha o link; o app não envia e-mail.
+
+## 6. Motor de previsão de sono
+
+Método próprio, determinístico e versionado. Constantes abaixo são **heurísticas iniciais nossas**, a calibrar, e não valores clínicos.
+
+1. **Idade:** corrigida até 24 meses quando houver data prevista do parto.
+2. **Menos de 8 semanas:** mostra só a faixa ampla da idade e lembrete sobre sinais de sono. Não indica horário exato.
+3. **Base por idade:** faixa editável, com origem citada, e interpolação entre idades.
+4. **Histórico:** janelas dos últimos 14 dias, separadas em primeira, intermediárias e última. Descarta janelas com lacuna provável de registro.
+5. **Estimativa pessoal:** mediana ponderada pela recência (meia-vida de 4 dias).
+6. **Combinação:** `peso = n/(n+5)`; `janela = (1−peso)·idade + peso·pessoal`. Poucos dados favorecem a idade.
+7. **Ajustes:** soneca anterior curta reduz a próxima janela em até 10%. Resultado limitado a ±15% da faixa etária, salvo configuração manual.
+8. **Fim do dia:** se a soneca invadir a janela antes de dormir, sugere antecipar a noite ou uma soneca curta.
+9. **Saída:** horário central, faixa, confiança (baixa, média, alta) e motivos em texto.
+
+A qualidade será medida por *backtest* sem vazamento do futuro: erro absoluto médio e cobertura da faixa, comparados à tabela por idade. Se não superar a tabela, a interface usa a tabela. Previsões nunca são gravadas como registros.
+
+**Classificação soneca/noite:** pela sobreposição com o período noturno configurado e duração; o usuário pode corrigir, e a correção prevalece.
+
+## 7. Frontend
+
+- **Rotas com hash** (`/#/historico`): recarregar sempre funciona no Pages, sem truque de `404.html`. A URL menos bonita não importa em app privado.
+- **PWA:** cache apenas da interface; nunca de respostas de Auth/Firestore. Atualização exibe "Nova versão disponível" e não recarrega durante preenchimento.
+- **Offline:** `persistentLocalCache` com gerenciador de várias abas. Mostrar "salvo no aparelho" e "sincronizado" como estados distintos. Formulários não aguardam o servidor.
+- **Aparelho compartilhado:** opção de não manter dados locais.
+- **Orçamento:** JS inicial ≤ 220 KB gzip; gráficos, sons e guias sob demanda; LCP ≤ 2,5 s em 4G simulado.
+
+## 8. Segurança
+
+- A configuração web do Firebase é pública por natureza. A proteção vem das regras, restrição da chave e App Check. Contas de serviço nunca entram no repositório.
+- CSP por `<meta>`, sem scripts embutidos. O Pages não permite cabeçalhos próprios, logo `frame-ancestors` não é aplicável: **risco residual de clickjacking**.
+- `usuario.github.io` é uma origem única para todos os projetos dessa conta. Outro site publicado ali poderia ler o armazenamento local. Usar conta dedicada ou domínio próprio se houver projetos não confiáveis.
+- Fontes hospedadas no projeto; sem analytics ou anúncios.
+- Repositório público: nenhum nome, foto, data ou exportação real em código, testes, issues ou documentos.
+
+## 9. Decisões registradas
+
+| ID | Decisão | Alternativa recusada | Motivo |
+|---|---|---|---|
+| ADR-01 | Firebase Spark | Supabase | Pedido do usuário, offline nativo, sem pausa semanal |
+| ADR-02 | Popup | Redirect | Domínio externo e bloqueio de terceiros |
+| ADR-03 | Rotas com hash | `404.html` | Robustez |
+| ADR-04 | Coleção única de eventos | Uma por categoria | Linha do tempo e exportação simples |
+| ADR-05 | Família como fronteira de acesso | Dados sob `users/{uid}` | Evita migração ao compartilhar |
+| ADR-06 | Cronômetro com ID fixo | Evento aberto | Idempotência offline |
+| ADR-07 | Domínio determinístico | IA generativa | Testável, explicável, privado |
+| ADR-08 | Imagens pequenas no Firestore | Cloud Storage | Storage fora do Spark |
+| ADR-09 | Sem push em segundo plano no início | Servidor externo | Exige segredo e novo serviço |
+
+## 10. Revisão crítica
+
+| # | Problema | Impacto | Resposta |
+|---|---|---|---|
+| 1 | Popup pode falhar em PWA no iPhone | Alto | Prova em aparelho real antes dos módulos; alternativa definida |
+| 2 | Lembrete não toca com app fechado | Alto | Informar com clareza; decidir push depois |
+| 3 | Falha em regra expõe dados | Crítico | Testes negativos obrigatórios no CI |
+| 4 | Previsão com pouco dado ou registro ausente | Alto | Faixa, confiança, detecção de lacuna, base por idade |
+| 5 | Conflito offline na mesma edição | Médio | Atualizar só campos alterados; última gravação vence; mostrar autoria |
+| 6 | Região do Firestore é definitiva | Médio | Confirmar `southamerica-east1` antes de criar |
+| 7 | Sem backup gerenciado garantido | Alto | Exportação e restauração em P1; aviso de backup antigo |
+| 8 | Exclusão de conta sem servidor pode parar no meio | Médio | Processo retomável, em lotes, apaga Auth por último |
+| 9 | Versões muito recentes | Médio | Validar compatibilidade na F0 e fixar no lockfile |
+| 10 | Emulador exige Java 25 ou superior | Baixo | Instalar localmente; CI prepara sozinho |
+| 11 | Mudança de fuso e horário de verão | Alto | Testes com fusos com e sem horário de verão |
+| 12 | Regras contam leituras extras | Baixo | Uma consulta de família por operação; monitorar |
