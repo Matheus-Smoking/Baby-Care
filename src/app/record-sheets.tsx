@@ -1,11 +1,13 @@
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
 import { observeRecordPhoto } from '@/data/family-repository';
 import { observeType, type Place, type Timers } from '@/data/record-repository';
+import { typeLabels } from '@/domain/events/describe';
 import { isType, type BabyEvent, type EventType, type PlainTimer } from '@/domain/events/event';
 import type { Child } from '@/domain/family/child';
 import { foodHistory } from '@/domain/feeding/foods';
 import { finishNursing, suggestedSide } from '@/domain/feeding/nursing';
+import { parseQuick, type QuickResult } from '@/domain/quick/parse';
 import type { NightPeriod } from '@/domain/sleep/settings';
 import { finishSleep, runningSleep } from '@/domain/sleep/sleep';
 import { StartPlainTimer } from '@/features/care/plain-timer';
@@ -20,8 +22,10 @@ import { StartNursing } from '@/features/feeding/start-nursing';
 import { MeasurementForm } from '@/features/growth/measurement-form';
 import { MedicineForm } from '@/features/health/medicine-form';
 import { TemperatureForm } from '@/features/health/temperature-form';
+import { QuickSheet } from '@/features/quick/quick-sheet';
 import { SleepForm, SleepTimerForm } from '@/features/sleep/sleep-form';
 import { Sheet } from '@/ui/dialog';
+import { DraftNotice } from '@/ui/form-sheet';
 import { Skeleton } from '@/ui/states';
 import type { RecordActions } from './record-actions';
 import { useFirst } from './use-first';
@@ -212,6 +216,8 @@ function NewRecord(props: SheetProps) {
   const common = { ...base, initial: null };
   const sheet = { ...props, initial: null };
   switch (form) {
+    case 'texto':
+      return <QuickRecord {...props} />;
     case 'sono':
       return (
         <SleepForm
@@ -283,6 +289,62 @@ function NewRecord(props: SheetProps) {
     default:
       return <Navigate to={home} replace />;
   }
+}
+
+/** O texto vira um rascunho no formulário do próprio registro, com todas as conferências dele. */
+function QuickRecord(props: SheetProps) {
+  const { actions, events, timeZone, child, home } = props;
+  const onClose = useClose(home);
+  const [draft, setDraft] = useState<Extract<QuickResult, { ok: true }> | null>(null);
+  if (!draft) {
+    const context = {
+      timeZone,
+      lastMilk: events.find(isType('bottle'))?.data.milk ?? null,
+      activities: child.careSettings?.activities ?? [],
+    };
+    return (
+      <QuickSheet
+        parse={(text) =>
+          parseQuick(text, { ...context, now: Date.now() }, ({ startAt, endAt, night }) => ({
+            type: 'sleep',
+            startAt,
+            endAt,
+            note: null,
+            data: {
+              kind: night ? 'night' : 'nap',
+              kindSource: night ? 'user' : 'auto',
+              wakings: {},
+            },
+          }))
+        }
+        onUnderstood={setDraft}
+        onClose={onClose}
+      />
+    );
+  }
+  const { record, assumed, ignored } = draft;
+  const event = { ...record, id: 'rascunho', createdBy: '', createdAt: 0 } as BabyEvent;
+  // Os formulários acham que estão editando; aqui, salvar cria.
+  const creating: RecordActions = {
+    ...actions,
+    update: (_event, changed) => actions.add(changed),
+    updateMeal: (_event, changed, photo) => actions.addMeal(changed, photo ?? null),
+  };
+  return (
+    <DraftNotice
+      value={
+        <>
+          <p>
+            Entendi como <strong>{typeLabels[record.type].toLowerCase()}</strong>.
+          </p>
+          {assumed.length > 0 && <p>Completei com: {assumed.join(', ')}.</p>}
+          {ignored.length > 0 && <p>Não usei: {ignored.join(', ')}.</p>}
+        </>
+      }
+    >
+      <EditForm {...props} actions={creating} event={event} />
+    </DraftNotice>
+  );
 }
 
 function EditRecord(props: SheetProps) {
@@ -388,9 +450,10 @@ export function ReviewTimer({
 }: SheetProps) {
   const { kind } = useParams();
   const onClose = useClose(home);
-  const { sleep, nursing, pumping, tummyTime } = timers;
+  const { sleep, nursing, pumping, tummyTime, contraction } = timers;
   const plain = useFirst(() => {
-    const timer = kind === 'ordenha' ? pumping : kind === 'brucos' ? tummyTime : null;
+    const timer =
+      { ordenha: pumping, brucos: tummyTime, contracao: contraction }[kind ?? ''] ?? null;
     return timer && { timer, startAt: timer.startAt, endAt: plainEnd(timer) };
   });
   const first = useFirst(() =>
@@ -446,11 +509,11 @@ export function ReviewTimer({
     ) : (
       <PlainForm
         {...base}
-        type="tummyTime"
-        title="Conferir bruços"
+        type={kind === 'brucos' ? 'tummyTime' : 'contraction'}
+        title={kind === 'brucos' ? 'Conferir bruços' : 'Conferir contração'}
         initial={{ startAt, endAt, note: null }}
         onSave={(record) => actions.finishPlain(timer, record)}
-        onDelete={() => actions.discard('tummyTime', timer)}
+        onDelete={() => actions.discard(kind === 'brucos' ? 'tummyTime' : 'contraction', timer)}
       />
     );
   }

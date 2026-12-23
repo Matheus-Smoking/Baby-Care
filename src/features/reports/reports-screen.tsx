@@ -7,52 +7,28 @@ import {
   type PeriodReport,
   type ReportDays,
 } from '@/domain/reports/report';
-import { formatDuration, HOUR } from '@/domain/time/clock';
+import { HOUR } from '@/domain/time/clock';
 import { fullDate, shortDate } from '@/domain/time/period';
 import { BarChart, type Bar } from '@/ui/bar-chart';
 import { Card } from '@/ui/card';
 import { ChartFrame } from '@/ui/chart-frame';
 import { SegmentedControl } from '@/ui/segmented-control';
 import type { Tone } from '@/ui/tone';
+import {
+  diaperReadings,
+  duration,
+  feedingReadings,
+  pumpingReadings,
+  sleepReadings,
+  tummyReadings,
+  type Reading,
+} from './readings';
 
 type Lengths = `${ReportDays}`;
-const lengths = REPORT_DAYS.map((days) => ({
+export const lengths = REPORT_DAYS.map((days) => ({
   value: `${days}` as Lengths,
   label: `${days} dias`,
 }));
-
-const duration = (value: number | null) =>
-  value === null ? 'Sem registro' : value === 0 ? '0 min' : formatDuration(value);
-const count = (value: number | null) => (value === null ? 'Sem registro' : formatNumber(value, 1));
-const volume = (value: number | null) =>
-  value === null ? 'Sem registro' : `${formatNumber(value, 0)} ml`;
-
-type Reading = { label: string; read: (report: PeriodReport) => string };
-const sleepReadings: Reading[] = [
-  { label: 'Sono por dia', read: (r) => duration(r.sleep.asleepPerDay) },
-  { label: 'Sonecas por dia', read: (r) => count(r.sleep.napsPerDay) },
-  { label: 'Sono por noite', read: (r) => duration(r.sleep.asleepPerNight) },
-  { label: 'Despertares por noite', read: (r) => count(r.sleep.wakingsPerNight) },
-  { label: 'Maior trecho à noite', read: (r) => duration(r.sleep.longestStretch) },
-];
-const feedingReadings: Reading[] = [
-  { label: 'Vezes por dia', read: (r) => count(r.feedsPerDay) },
-  { label: 'Tempo no peito por dia', read: (r) => duration(r.nursingPerDay) },
-  { label: 'Mamadeira por dia', read: (r) => volume(r.bottleMlPerDay) },
-  { label: 'Refeições por dia', read: (r) => count(r.mealsPerDay) },
-];
-const pumpingReadings: Reading[] = [
-  { label: 'Leite retirado por dia', read: (r) => volume(r.pumping.mlPerDay) },
-  { label: 'Vezes por dia', read: (r) => count(r.pumping.timesPerDay) },
-];
-const tummyReadings: Reading[] = [
-  { label: 'Tempo por dia', read: (r) => duration(r.tummy.perDay) },
-];
-const diaperReadings: Reading[] = [
-  { label: 'Trocas por dia', read: (r) => count(r.changesPerDay) },
-  { label: 'Com xixi', read: (r) => count(r.peePerDay) },
-  { label: 'Com cocô', read: (r) => count(r.poopPerDay) },
-];
 
 interface ReportsScreenProps extends ReturnType<typeof compareReports> {
   length: ReportDays;

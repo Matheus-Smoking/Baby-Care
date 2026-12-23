@@ -1,4 +1,4 @@
-import { Baby, Droplets, Moon, Utensils } from 'lucide-react';
+import { Baby, Droplets, Moon, PenLine, Utensils } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import { describe, plural, typeLabels } from '@/domain/events/describe';
 import type { BabyEvent, EventType } from '@/domain/events/event';
@@ -32,6 +32,7 @@ import { Timer } from '@/ui/timer';
 export interface HomeActions {
   onSleep: () => void;
   onPastSleep: () => void;
+  onQuick: () => void;
   onNursing: () => void;
   onBottle: () => void;
   onDiaper: () => void;
@@ -62,6 +63,8 @@ interface HomeScreenProps {
   /** Cronômetros em andamento, montados por quem conhece cada módulo. */
   running: ReactNode;
   nextSleep: ReactNode;
+  /** Mudanças percebidas na rotina, se houver. */
+  tip: ReactNode;
   /** Avisos sobre remédios, no topo. */
   alerts: ReactNode;
   /** Sonos estimados para o resto do dia, só para o desenho. */
@@ -83,6 +86,7 @@ export function HomeScreen(props: HomeScreenProps) {
     running,
     alerts,
     nextSleep,
+    tip,
     actions,
     authorOf,
   } = props;
@@ -115,6 +119,7 @@ export function HomeScreen(props: HomeScreenProps) {
       {running}
       {actions && <Actions {...props} actions={actions} />}
       {nextSleep}
+      {tip}
       <Today {...props} />
 
       {unreadable > 0 && (
@@ -220,6 +225,10 @@ function Actions({
           </Button>
         ))}
       </div>
+      <Button variant="secondary" className="mt-2 w-full" onClick={actions.onQuick}>
+        <PenLine aria-hidden size={20} />
+        Escrever o que aconteceu
+      </Button>
       <Button variant="ghost" className="mt-1 w-full" onClick={actions.onPastSleep}>
         Registrar sono que já aconteceu
       </Button>

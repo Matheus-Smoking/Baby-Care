@@ -8,7 +8,7 @@ import { PwaProvider } from './pwa';
 export function Layout() {
   return (
     <PwaProvider>
-      <main className="mx-auto min-h-dvh max-w-3xl px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[calc(7rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12">
+      <main className="mx-auto min-h-dvh max-w-3xl px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[calc(7rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12 print:max-w-none print:p-0">
         <Outlet />
       </main>
       <ScrollRestoration />
@@ -26,12 +26,12 @@ const links = [
 /** Área com login: barra inferior no celular, ao alcance do polegar; lateral em telas largas. */
 export function Shell({ children, notice }: { children: ReactNode; notice: ReactNode }) {
   return (
-    <div className="md:pl-28 xl:pl-0">
-      {notice && <div className="mb-4 rounded-2xl bg-sunken px-4 py-3">{notice}</div>}
+    <div className="md:pl-28 xl:pl-0 print:pl-0">
+      {notice && <div className="mb-4 rounded-2xl bg-sunken px-4 py-3 print:hidden">{notice}</div>}
       {children}
       <nav
         aria-label="Principal"
-        className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-raised pb-[env(safe-area-inset-bottom)] md:inset-y-0 md:right-auto md:w-28 md:flex-col md:justify-center md:gap-2 md:border-t-0 md:border-r md:p-2"
+        className="fixed inset-x-0 bottom-0 z-30 flex print:hidden border-t border-line bg-raised pb-[env(safe-area-inset-bottom)] md:inset-y-0 md:right-auto md:w-28 md:flex-col md:justify-center md:gap-2 md:border-t-0 md:border-r md:p-2"
       >
         {links.map(({ to, label, Icon, end }) => (
           <NavLink

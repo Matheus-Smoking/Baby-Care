@@ -1,4 +1,4 @@
-import { Database, LayoutGrid, Moon, Users } from 'lucide-react';
+import { Bell, Database, LayoutGrid, Moon, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/ui/button';
@@ -12,12 +12,14 @@ interface SettingsScreenProps {
   hasPending: boolean;
   onSignOut: () => void;
   themePicker: ReactNode;
+  /** Convite para instalar, quando o navegador permite. */
+  install: ReactNode;
   syncStatus: ReactNode;
   version: string;
 }
 
 export function SettingsScreen(props: SettingsScreenProps) {
-  const { name, email, hasPending, onSignOut, themePicker, syncStatus, version } = props;
+  const { name, email, hasPending, onSignOut, themePicker, install, syncStatus, version } = props;
   const [confirming, setConfirming] = useState(false);
   return (
     <div className="mx-auto flex max-w-md flex-col gap-6">
@@ -41,11 +43,13 @@ export function SettingsScreen(props: SettingsScreenProps) {
           O tema Noite usa pouco brilho e tons quentes, para o quarto escuro.
         </p>
       </Card>
+      {install}
       <NavList
         label="Mais ajustes"
         links={[
           { to: '/ajustes/sono', label: 'Ajustes de sono', Icon: Moon },
           { to: '/ajustes/atalhos', label: 'Atalhos e atividades', Icon: LayoutGrid },
+          { to: '/ajustes/lembretes', label: 'Lembretes', Icon: Bell },
           { to: '/ajustes/familia', label: 'Família e convites', Icon: Users },
           { to: '/ajustes/dados', label: 'Backup e exclusão de dados', Icon: Database },
         ]}

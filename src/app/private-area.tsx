@@ -46,8 +46,10 @@ import { DataPage } from './data-page';
 import { ErasureProvider, useErasure } from './erasure';
 import { FamilyPage } from './family-page';
 import { HomeArea, useRecords } from './home-area';
+import { InstallCard } from './install';
 import { Shell } from './layout';
 import { accountSteps, leave, startOver } from './leave';
+import { Reminders } from './reminders';
 import { SleepPage, SleepSettingsPage } from './sleep-page';
 import { ThemePicker } from './theme-picker';
 import { deviceTimeZone, useMinute, useToday } from './use-now';
@@ -63,14 +65,30 @@ const MilestonesPage = lazy(() => import('./milestones-page'));
 const FoodsPage = lazy(() => import('./foods-page'));
 const HealthPage = lazy(() => import('./health-page'));
 const ShortcutsPage = lazy(() => import('./shortcuts-page'));
+const VisitPage = lazy(() => import('./visit-page'));
+const InsightsPage = lazy(() => import('./insights-page'));
+const RoutinePage = lazy(() => import('./routine-page'));
+const SleepPlanPage = lazy(() => import('./sleep-plan-page'));
+const GuidesPage = lazy(() => import('./guides-page'));
+const SoundsPage = lazy(() => import('./sounds-page'));
+const RemindersPage = lazy(() => import('./reminders-page'));
+const ContractionsPage = lazy(() => import('./contractions-page'));
 const childPages = [
   { path: 'ajustes/atalhos', Page: ShortcutsPage },
+  { path: 'ajustes/lembretes', Page: RemindersPage },
   { path: 'historico', Page: HistoryPage },
   { path: 'relatorios', Page: ReportsPage },
   { path: 'crescimento', Page: GrowthPage },
   { path: 'marcos', Page: MilestonesPage },
   { path: 'alimentos', Page: FoodsPage },
   { path: 'saude', Page: HealthPage },
+  { path: 'consulta', Page: VisitPage },
+  { path: 'descobertas', Page: InsightsPage },
+  { path: 'rotina', Page: RoutinePage },
+  { path: 'plano', Page: SleepPlanPage },
+  { path: 'guias', Page: GuidesPage },
+  { path: 'sons', Page: SoundsPage },
+  { path: 'contracoes', Page: ContractionsPage },
 ];
 
 /** Transforma uma promessa em observador, para reaproveitar carregamento, erro e repetição. */
@@ -401,6 +419,7 @@ function FamilyArea({ user, profile }: { user: AuthUser; profile: Profile }) {
         )
       }
     >
+      {child && <Reminders key={childId} {...{ records, child, today, timeZone }} />}
       <Routes>
         <Route
           path="bebe"
@@ -486,6 +505,7 @@ function FamilyArea({ user, profile }: { user: AuthUser; profile: Profile }) {
               hasPending={sync !== 'synced' && sync !== 'offline'}
               onSignOut={() => void leave()}
               themePicker={<ThemePicker />}
+              install={<InstallCard />}
               syncStatus={<SyncStatus state={sync} />}
               version={`${__APP_VERSION__} (${__APP_COMMIT__})`}
             />

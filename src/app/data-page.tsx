@@ -14,19 +14,10 @@ import {
   type ExportFormat,
   type RestorePreview,
 } from '@/features/settings/data-screen';
+import { downloadFile } from '@/ui/download';
 import { useErasure } from './erasure';
 import { accountSteps, LAST_BACKUP, startOver } from './leave';
 import { useOnline } from './use-online';
-
-function download(name: string, type: string, content: string) {
-  const url = URL.createObjectURL(new Blob([content], { type }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  // O Safari ainda lê o endereço depois do clique.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
 
 const formatDate = (at: number | string) =>
   Number.isNaN(new Date(at).getTime())
@@ -53,13 +44,13 @@ export function DataPage({ user, family, siblings, child }: DataPageProps) {
     const source = { timeZone, children, authorOf: (id: string) => memberName(family, id) };
     const now = Date.now();
     const name = `baby-care-${civilDateAt(now, timeZone)}`;
-    if (format === 'csv') download(`${name}.csv`, 'text/csv;charset=utf-8', toCsv(source));
+    if (format === 'csv') downloadFile(`${name}.csv`, toCsv(source), 'text/csv;charset=utf-8');
     else {
       const file = toBackupFile(source, now);
       // Todo o conteúdo pesado é base64: um caractere por byte.
       if (file.length > BACKUP_MAX_BYTES)
         return 'O backup passou de 80 MB e não caberia de volta. Apague algumas fotos e tente de novo.';
-      download(`${name}.json`, 'application/json', file);
+      downloadFile(`${name}.json`, file, 'application/json');
       localStorage.setItem(LAST_BACKUP, formatDate(now));
       setLastBackup(formatDate(now));
     }

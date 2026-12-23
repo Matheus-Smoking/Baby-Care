@@ -1,11 +1,15 @@
 import { deleteAccount, signOut } from '@/data/auth';
 import { clearLocalData } from '@/data/database';
 import { eraseAccess } from '@/data/erasure';
+import { stopSound } from '@/features/sounds/player';
+import { clearStored } from './device-store';
 
 export const LAST_BACKUP = 'baby-care:last-backup';
 
 async function clearDevice() {
   localStorage.removeItem(LAST_BACKUP);
+  clearStored();
+  stopSound();
   try {
     await clearLocalData();
   } catch {

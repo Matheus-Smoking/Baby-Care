@@ -27,7 +27,7 @@ export interface Insight {
   title: string;
   text: string;
   /** Registros que entraram: o filtro do histórico. */
-  type: EventType | null;
+  types: readonly EventType[];
   recent: Evidence[];
   previous: Evidence[];
 }
@@ -38,7 +38,7 @@ interface Sample {
 }
 interface Rule {
   id: InsightId;
-  type: EventType | null;
+  types: readonly EventType[];
   /** Dias com registro exigidos em cada metade. */
   minDays: number;
   /** Mudança mínima para valer a pena mostrar: absoluta e em proporção. */
@@ -54,7 +54,7 @@ interface Rule {
 const RULES: Rule[] = [
   {
     id: 'nap-length',
-    type: 'sleep',
+    types: ['sleep'],
     minDays: 4,
     minChange: 10 * MINUTE,
     minShare: 0.2,
@@ -65,7 +65,7 @@ const RULES: Rule[] = [
   },
   {
     id: 'nap-count',
-    type: 'sleep',
+    types: ['sleep'],
     minDays: 5,
     minChange: 0.7,
     minShare: 0,
@@ -77,7 +77,7 @@ const RULES: Rule[] = [
   },
   {
     id: 'night-length',
-    type: 'sleep',
+    types: ['sleep'],
     minDays: 4,
     minChange: 45 * MINUTE,
     minShare: 0,
@@ -88,7 +88,7 @@ const RULES: Rule[] = [
   },
   {
     id: 'bedtime',
-    type: 'sleep',
+    types: ['sleep'],
     minDays: 4,
     minChange: 30,
     minShare: 0,
@@ -99,7 +99,7 @@ const RULES: Rule[] = [
   },
   {
     id: 'wakings',
-    type: 'sleep',
+    types: ['sleep'],
     minDays: 4,
     minChange: 1,
     minShare: 0,
@@ -110,7 +110,7 @@ const RULES: Rule[] = [
   },
   {
     id: 'feeds',
-    type: null,
+    types: ['nursing', 'bottle', 'solids'],
     minDays: 5,
     minChange: 1,
     minShare: 0.2,
@@ -199,7 +199,7 @@ export function findInsights(
     return [
       {
         id: rule.id,
-        type: rule.type,
+        types: rule.types,
         title: rule.title(now > before),
         text: rule.text(rule.format(before), rule.format(now)),
         recent: shown(recent),

@@ -1,3 +1,4 @@
+import { Lightbulb } from 'lucide-react';
 import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useNavigate } from 'react-router';
 import {
@@ -8,15 +9,15 @@ import {
   type RecordScope,
   type Timers,
 } from '@/data/record-repository';
-import { typeLabels } from '@/domain/events/describe';
-import { isType } from '@/domain/events/event';
+import { plural, typeLabels } from '@/domain/events/describe';
+import { isType, type PlainTimer } from '@/domain/events/event';
 import type { Child } from '@/domain/family/child';
 import { finishNursing, isUnusuallyLongNursing, sideTotals } from '@/domain/feeding/nursing';
 import { HISTORY_DAYS, type PlannedSleep } from '@/domain/sleep/prediction';
 import { nightOf } from '@/domain/sleep/settings';
 import { finishSleep, isUnusuallyLong } from '@/domain/sleep/sleep';
 import { addDays, type CivilDate } from '@/domain/time/civil-date';
-import { DAY, HOUR, startOfDay } from '@/domain/time/clock';
+import { DAY, HOUR, MINUTE, startOfDay } from '@/domain/time/clock';
 import { PlainTimerCard } from '@/features/care/plain-timer';
 import { NursingCard } from '@/features/feeding/nursing-card';
 import { CloseDosesAlert } from '@/features/health/close-doses-alert';
@@ -24,6 +25,7 @@ import { HomeScreen } from '@/features/home/home-screen';
 import { NextSleepCard } from '@/features/sleep/next-sleep-card';
 import { SleepCard } from '@/features/sleep/sleep-card';
 import { Button } from '@/ui/button';
+import { NavList } from '@/ui/nav-list';
 import { ErrorState, Skeleton } from '@/ui/states';
 import { NotFound } from './error-pages';
 import { recordActions } from './record-actions';
@@ -37,6 +39,7 @@ import {
 } from './record-sheets';
 import { setNightMode } from './theme';
 import { useForecast } from './use-forecast';
+import { useInsights } from './use-insights';
 import { useMinute } from './use-now';
 import { useObserved, type Observed, type Subscribe } from './use-observed';
 import { useSave } from './use-save';
@@ -81,8 +84,11 @@ export function useRecords(
 }
 
 const NONE: PlannedSleep[] = [];
-/** Acima disso, provavelmente esqueceram o cronômetro ligado. */
-const LONG_TUMMY = HOUR;
+/** Acima do limite, provavelmente esqueceram o cronômetro ligado. */
+export const PLAIN = {
+  tummyTime: { limit: HOUR, review: '/encerrar/brucos' },
+  contraction: { limit: 10 * MINUTE, review: '/encerrar/contracao' },
+};
 
 interface HomeAreaProps {
   scope: RecordScope;
@@ -102,6 +108,7 @@ export function HomeArea(props: HomeAreaProps) {
   const navigate = useNavigate();
   const night = nightOf(child.sleepSettings);
   const { state: next } = useForecast(records, child, today, timeZone);
+  const { visible: insights } = useInsights(records, childId, today, timeZone);
   const actions = useMemo(
     () => recordActions({ uid, familyId, childId, timeZone }, save, night),
     [uid, familyId, childId, timeZone, save, night],
@@ -130,7 +137,7 @@ export function HomeArea(props: HomeAreaProps) {
     return <Skeleton label="Abrindo os registros" />;
 
   const list = events.value.events;
-  const { sleep, nursing, pumping, tummyTime, broken } = timers.value;
+  const { sleep, nursing, pumping, tummyTime, contraction, broken } = timers.value;
   const open = (path: string) => () => void navigate(path, { preventScrollReset: true });
 
   const wakeUp = () => {
@@ -149,16 +156,15 @@ export function HomeArea(props: HomeAreaProps) {
     else actions.finishNursing(nursing, { type: 'nursing', note: null, ...result });
   };
 
-  const stopTummy = () => {
-    if (!tummyTime) return;
-    const { startAt } = tummyTime;
-    const endAt = plainEnd(tummyTime);
-    if (endAt - startAt > LONG_TUMMY) open('/encerrar/brucos')();
-    else
-      actions.finishPlain(tummyTime, { type: 'tummyTime', startAt, endAt, note: null, data: {} });
+  const stopPlain = (type: 'tummyTime' | 'contraction', timer: PlainTimer) => () => {
+    const { startAt } = timer;
+    const endAt = plainEnd(timer);
+    const { limit, review } = PLAIN[type];
+    if (endAt - startAt > limit) open(review)();
+    else actions.finishPlain(timer, { type, startAt, endAt, note: null, data: {} });
   };
 
-  const running = (sleep ?? nursing ?? pumping ?? tummyTime ?? broken[0]) && (
+  const running = (sleep ?? nursing ?? pumping ?? tummyTime ?? contraction ?? broken[0]) && (
     <div className="flex flex-col gap-3">
       {broken.map((timer) => (
         <div key={timer.kind} role="alert" className="rounded-card bg-sunken p-5">
@@ -211,7 +217,15 @@ export function HomeArea(props: HomeAreaProps) {
           kind="tummyTime"
           timer={tummyTime}
           {...{ timeZone, editable }}
-          onFinish={stopTummy}
+          onFinish={stopPlain('tummyTime', tummyTime)}
+        />
+      )}
+      {contraction && (
+        <PlainTimerCard
+          kind="contraction"
+          timer={contraction}
+          {...{ timeZone, editable }}
+          onFinish={stopPlain('contraction', contraction)}
         />
       )}
     </div>
@@ -253,6 +267,20 @@ export function HomeArea(props: HomeAreaProps) {
           />
         }
         nextSleep={<NextSleepCard state={next} timeZone={timeZone} linked />}
+        tip={
+          insights.length > 0 && (
+            <NavList
+              label="Descobertas"
+              links={[
+                {
+                  to: '/descobertas',
+                  label: plural(insights.length, 'mudança na rotina', 'mudanças na rotina'),
+                  Icon: Lightbulb,
+                },
+              ]}
+            />
+          )
+        }
         planned={
           next.status === 'ready' && next.forecast.kind === 'estimate' && !next.forecast.late
             ? next.forecast.plan.sleeps
@@ -264,6 +292,7 @@ export function HomeArea(props: HomeAreaProps) {
             ? {
                 onSleep: actions.startSleep,
                 onPastSleep: open('/novo/sono'),
+                onQuick: open('/novo/texto'),
                 onNursing: open('/novo/peito'),
                 onBottle: open('/novo/mamadeira'),
                 onDiaper: open('/novo/fralda'),

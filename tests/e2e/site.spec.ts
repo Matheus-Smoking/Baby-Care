@@ -71,7 +71,14 @@ test('manifesto e ícones existem', async ({ page, request }) => {
   const href = await page
     .locator('link[rel=manifest]')
     .evaluate((l) => (l as HTMLLinkElement).href);
-  const manifest = (await (await request.get(href)).json()) as { icons: { src: string }[] };
+  const manifest = (await (await request.get(href)).json()) as {
+    icons: { src: string }[];
+    shortcuts: { url: string }[];
+  };
+  // Os atalhos do ícone abrem formulários: nenhum grava sozinho.
+  expect(manifest.shortcuts).toHaveLength(4);
+  for (const { url } of manifest.shortcuts) expect(url).toContain('/Baby-Care/#/novo/');
+  expect((await request.get(new URL('notification-click.js', href).href)).ok()).toBe(true);
   for (const { src } of manifest.icons) {
     const icon = await request.get(new URL(src, href).href);
     expect(icon.headers()['content-type']).toBe('image/png');

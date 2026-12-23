@@ -93,7 +93,7 @@ describe('descobertas', () => {
     const [now, before] = cases['nap-length'];
     const [insight] = findInsights([...days(1, 7, now), ...days(8, 14, before)], TODAY, TZ);
     expect(insight).toMatchObject({
-      type: 'sleep',
+      types: ['sleep'],
       title: 'Sonecas mais curtas',
       text: 'A duração típica da soneca passou de 1 h 20 min para 40 min.',
     });

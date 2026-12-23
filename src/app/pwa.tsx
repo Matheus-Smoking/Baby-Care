@@ -13,7 +13,7 @@ export function PwaProvider({ children }: { children: ReactNode }) {
       {needRefresh && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 bg-sunken px-5 py-2"
+          className="flex flex-wrap items-center justify-between gap-2 bg-sunken px-5 py-2 print:hidden"
         >
           <p className="font-semibold">Nova versão disponível</p>
           <div className="flex gap-2">

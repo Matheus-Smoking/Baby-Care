@@ -12,7 +12,9 @@ test('atalhos: mostra ordenha e penico, cria atividade e esconder não apaga reg
   await expect(button(page, 'Penico')).toBeHidden();
   await nav(page, 'Ajustes');
   await page.getByRole('link', { name: 'Atalhos e atividades' }).click();
-  await page.getByLabel('Penico').check();
+  // A caixa segue o que foi salvo, e não o clique: muda um instante depois.
+  await page.getByLabel('Penico').click();
+  await expect(page.getByLabel('Penico')).toBeChecked();
   await page.getByLabel('Nova atividade').fill('Natação');
   await button(page, 'Adicionar').click();
   await expect(page.getByText('Natação', { exact: true })).toBeVisible();
@@ -38,7 +40,8 @@ test('atalhos: mostra ordenha e penico, cria atividade e esconder não apaga reg
 
   await nav(page, 'Ajustes');
   await page.getByRole('link', { name: 'Atalhos e atividades' }).click();
-  await page.getByLabel('Penico').uncheck();
+  await page.getByLabel('Penico').click();
+  await expect(page.getByLabel('Penico')).not.toBeChecked();
   await nav(page, 'Início');
   await expect(button(page, 'Penico')).toBeHidden();
   await expect(page.getByRole('button', { name: /Penico.*xixi/ })).toBeVisible();

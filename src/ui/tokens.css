@@ -28,30 +28,43 @@
   --shadow: 0 1px 2px light-dark(rgb(22 48 45 / 0.08), rgb(0 0 0 / 0.4));
 }
 
-:root[data-theme='light'] {
-  color-scheme: light;
-}
-:root[data-theme='dark'] {
-  color-scheme: dark;
-}
-:root[data-theme='night'] {
-  color-scheme: dark;
+/* Só na tela: o papel é sempre claro. */
+@media screen {
+  :root[data-theme='light'] {
+    color-scheme: light;
+  }
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+  }
+  :root[data-theme='night'] {
+    color-scheme: dark;
 
-  --surface: #0a0807;
-  --surface-raised: #15100d;
-  --surface-sunken: #1e1713;
-  --line: #33271f;
-  --text: #cfa988;
-  --text-muted: #a38468;
-  --accent: #c78f62;
-  --on-accent: #1a0f07;
-  --danger: #d9806e;
-  --on-danger: #1f0805;
-  --sleep: #b3a0c0;
-  --feeding: #d0935f;
-  --diaper: #b5a05a;
-  --health: #cc8a86;
-  --growth: #9aa873;
+    --surface: #0a0807;
+    --surface-raised: #15100d;
+    --surface-sunken: #1e1713;
+    --line: #33271f;
+    --text: #cfa988;
+    --text-muted: #a38468;
+    --accent: #c78f62;
+    --on-accent: #1a0f07;
+    --danger: #d9806e;
+    --on-danger: #1f0805;
+    --sleep: #b3a0c0;
+    --feeding: #d0935f;
+    --diaper: #b5a05a;
+    --health: #cc8a86;
+    --growth: #9aa873;
+  }
+}
+@media print {
+  :root {
+    color-scheme: light;
+    --surface: #ffffff;
+  }
+}
+@page {
+  size: A4;
+  margin: 15mm;
 }
 
 @theme inline {

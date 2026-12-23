@@ -1,4 +1,19 @@
-import { Camera, ChartColumn, HeartPulse, Plus, Ruler, Sparkles, Utensils } from 'lucide-react';
+import {
+  BookOpen,
+  CalendarClock,
+  Camera,
+  ChartColumn,
+  HeartPulse,
+  Lightbulb,
+  ListChecks,
+  Plus,
+  Printer,
+  Ruler,
+  Sparkles,
+  Utensils,
+  Volume2,
+  Waves,
+} from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { Child, ChildDetails } from '@/domain/family/child';
@@ -19,6 +34,15 @@ const pages = [
   { to: '/marcos', label: 'Marcos e conquistas', Icon: Sparkles },
   { to: '/alimentos', label: 'Alimentos', Icon: Utensils },
   { to: '/saude', label: 'Saúde', Icon: HeartPulse },
+  { to: '/descobertas', label: 'Descobertas', Icon: Lightbulb },
+  { to: '/consulta', label: 'Relatório para consulta', Icon: Printer },
+];
+const tools = [
+  { to: '/rotina', label: 'Rotina do dia', Icon: CalendarClock },
+  { to: '/plano', label: 'Plano de sono', Icon: ListChecks },
+  { to: '/sons', label: 'Sons para dormir', Icon: Volume2 },
+  { to: '/guias', label: 'Guias', Icon: BookOpen },
+  { to: '/contracoes', label: 'Contrações', Icon: Waves },
 ];
 
 interface ChildScreenProps {
@@ -60,6 +84,10 @@ export function ChildScreen(props: ChildScreenProps) {
         />
       )}
       <NavList label="Acompanhamento" links={pages} />
+      <section aria-label="Ferramentas" className="flex flex-col gap-3">
+        <h2 className="text-xl font-semibold">Ferramentas</h2>
+        <NavList label="Ferramentas" links={tools} />
+      </section>
       {editable ? (
         <>
           <Card className="flex flex-wrap items-center gap-4">

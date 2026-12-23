@@ -94,6 +94,16 @@ export default defineConfig(({ command, mode }) => {
           scope: BASE,
           background_color: '#f3f6f4',
           theme_color: '#f3f6f4',
+          // Abrem o formulário: nada é gravado sem a pessoa salvar.
+          shortcuts: [
+            { name: 'Mamadeira', url: `${BASE}#/novo/mamadeira` },
+            { name: 'Peito', url: `${BASE}#/novo/peito` },
+            { name: 'Fralda', url: `${BASE}#/novo/fralda` },
+            { name: 'Escrever o que aconteceu', url: `${BASE}#/novo/texto` },
+          ].map((shortcut) => ({
+            ...shortcut,
+            icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }],
+          })),
           icons: [
             { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
             { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -108,6 +118,7 @@ export default defineConfig(({ command, mode }) => {
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
           cleanupOutdatedCaches: true,
+          importScripts: ['notification-click.js'],
         },
       }),
     ],
