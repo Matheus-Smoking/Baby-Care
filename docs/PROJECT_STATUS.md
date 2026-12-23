@@ -2,7 +2,7 @@
 
 Atualizado em 23/12/2026.
 
-**Situação:** F1 (login, regras e perfil do bebê) pronta em código e testada com emuladores. Falta publicar as regras no Firebase, liberar o primeiro e-mail e testar em celulares reais. Site: https://matheus-smoking.github.io/Baby-Care/
+**Situação:** F1 (login, regras e perfil do bebê) publicada e testada com emuladores. Falta publicar as regras no Firebase, liberar o primeiro e-mail e testar em celulares reais. Site: https://matheus-smoking.github.io/Baby-Care/
 
 ## Fases de entrega
 
@@ -37,7 +37,7 @@ Em 23/12/2026, Windows, Node 26, só Chromium:
 | `npm run check` | Aprovado; 81 testes de unidade e componente |
 | `npm run build` | Aprovado; 135 KB gzip de JS inicial (limite 220). O Firestore, 166 KB, só carrega após o login |
 | `npm run test:rules` | 51 aprovados, a maioria tentativas proibidas |
-| `npm run test:e2e` | 46 testes. No Windows, 40 passaram; os outros pararam por falta de memória da máquina (o navegador caiu). Resultado oficial: o do CI, que bloqueia a publicação se algum falhar |
+| `npm run test:e2e` | 46 aprovados no CI (`27380a7`), em 360 px e 1280 px. No Windows de desenvolvimento, faltou memória para rodar todos de uma vez |
 
 Cobertos na F1: conta não liberada, sessão após recarregar, dois aparelhos em sincronia, edição offline e envio posterior, saída com limpeza local, saída em outra aba, aparelho compartilhado, foto e segunda criança. **Não testado:** login Google real, Safari, Firefox, aparelhos reais e instalação do PWA. LCP e INP não foram medidos.
 
