@@ -1,5 +1,8 @@
 import { z } from 'zod';
+import type { SleepPlan } from '../guides/sleep-plan';
+import type { Routine } from '../routine/routine';
 import type { SleepSettings } from '../sleep/settings';
+import type { CareSettings } from './care';
 import { daysBetween, isCivilDate, type CivilDate } from '../time/civil-date';
 
 export const NAME_MAX = 40;
@@ -22,6 +25,11 @@ export interface Child extends ChildDetails {
   id: string;
   /** `null`: tudo automático. */
   sleepSettings: SleepSettings | null;
+  /** `null`: atalhos padrão. */
+  careSettings: CareSettings | null;
+  /** Dia planejado pela família. Não muda a previsão. */
+  routine: Routine | null;
+  sleepPlan: SleepPlan | null;
   /** Exclusão começou e ainda não terminou. */
   deleting: boolean;
 }

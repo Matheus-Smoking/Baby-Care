@@ -1,7 +1,7 @@
 import { Baby, Droplets, Moon, Utensils } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
-import { describe, plural } from '@/domain/events/describe';
-import type { BabyEvent } from '@/domain/events/event';
+import { describe, plural, typeLabels } from '@/domain/events/describe';
+import type { BabyEvent, EventType } from '@/domain/events/event';
 import {
   asleepWithin,
   awakeSince,
@@ -14,6 +14,7 @@ import {
 } from '@/domain/events/summary';
 import type { NursingTimer, SleepTimer } from '@/domain/events/event';
 import { ageOn, correctedAgeOn, formatAge } from '@/domain/family/age';
+import { DEFAULT_CARE } from '@/domain/family/care';
 import type { Child } from '@/domain/family/child';
 import type { PlannedSleep } from '@/domain/sleep/prediction';
 import { nightOf } from '@/domain/sleep/settings';
@@ -38,6 +39,10 @@ export interface HomeActions {
   onTemperature: () => void;
   onMedicine: () => void;
   onMeasurement: () => void;
+  onPumping: () => void;
+  onTummyTime: () => void;
+  onActivity: () => void;
+  onPotty: () => void;
   onOpen: (event: BabyEvent) => void;
 }
 
@@ -52,6 +57,8 @@ interface HomeScreenProps {
   unreadable: number;
   sleepTimer: SleepTimer | null;
   nursingTimer: NursingTimer | null;
+  /** Cronômetros simples ligados. */
+  busy: { pumping: boolean; tummyTime: boolean };
   /** Cronômetros em andamento, montados por quem conhece cada módulo. */
   running: ReactNode;
   nextSleep: ReactNode;
@@ -140,9 +147,13 @@ function Actions({
   timeZone,
   sleepTimer,
   nursingTimer,
+  busy,
 }: HomeScreenProps & { actions: HomeActions }) {
+  const { hidden } = child.careSettings ?? DEFAULT_CARE;
+  const visible = ({ type }: { type: EventType }) => !hidden.some((other) => other === type);
   const items = [
     {
+      type: 'sleep' as const,
       label: sleepTimer
         ? 'Dormindo'
         : suggestKind(now, timeZone, nightOf(child.sleepSettings)) === 'night'
@@ -150,23 +161,35 @@ function Actions({
           : 'Dormiu',
       onClick: actions.onSleep,
       disabled: sleepTimer !== null,
-      ...recordLooks.sleep,
     },
     {
+      type: 'nursing' as const,
       label: nursingTimer ? 'Mamando' : 'Peito',
       onClick: actions.onNursing,
       disabled: nursingTimer !== null,
-      ...recordLooks.nursing,
     },
-    { label: 'Mamadeira', onClick: actions.onBottle, disabled: false, ...recordLooks.bottle },
-    { label: 'Fralda', onClick: actions.onDiaper, disabled: false, ...recordLooks.diaper },
-  ];
+    { type: 'bottle' as const, onClick: actions.onBottle },
+    { type: 'diaper' as const, onClick: actions.onDiaper },
+  ]
+    .filter(visible)
+    .map((item) => ({
+      label: typeLabels[item.type],
+      disabled: false,
+      ...recordLooks[item.type],
+      ...item,
+    }));
   const others = [
-    { label: 'Refeição', onClick: actions.onSolids, ...recordLooks.solids },
-    { label: 'Temperatura', onClick: actions.onTemperature, ...recordLooks.temperature },
-    { label: 'Remédio', onClick: actions.onMedicine, ...recordLooks.medicine },
-    { label: 'Medidas', onClick: actions.onMeasurement, ...recordLooks.measurement },
-  ];
+    { type: 'solids' as const, onClick: actions.onSolids },
+    { type: 'temperature' as const, onClick: actions.onTemperature },
+    { type: 'medicine' as const, onClick: actions.onMedicine },
+    { type: 'measurement' as const, onClick: actions.onMeasurement },
+    { type: 'pumping' as const, onClick: actions.onPumping, disabled: busy.pumping },
+    { type: 'tummyTime' as const, onClick: actions.onTummyTime, disabled: busy.tummyTime },
+    { type: 'activity' as const, onClick: actions.onActivity },
+    { type: 'potty' as const, onClick: actions.onPotty },
+  ]
+    .filter(visible)
+    .map((item) => ({ label: typeLabels[item.type], ...recordLooks[item.type], ...item }));
   return (
     <section aria-label="Registrar">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -184,8 +207,14 @@ function Actions({
         ))}
       </div>
       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {others.map(({ label, onClick, Icon, tone }) => (
-          <Button key={label} variant="secondary" className="px-2" onClick={onClick}>
+        {others.map(({ label, onClick, disabled = false, Icon, tone }) => (
+          <Button
+            key={label}
+            variant="secondary"
+            className="px-2"
+            disabled={disabled}
+            onClick={onClick}
+          >
             <Icon aria-hidden size={20} style={{ color: `var(--${tone})` }} />
             {label}
           </Button>

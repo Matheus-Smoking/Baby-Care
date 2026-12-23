@@ -37,13 +37,19 @@ const sleep: BabyEvent = {
     wakings: { w: { startAt: NOW - 6_000_000, endAt: NOW - 5_400_000 } },
   },
 };
+const EXTRAS = {
+  sleepSettings: SETTINGS,
+  careSettings: { hidden: ['potty' as const], activities: ['Natação'] },
+  routine: { wake: 420, bed: 1170, naps: [{ start: 600, minutes: 60 }] },
+  sleepPlan: { goal: 'settle' as const, startedOn: '2026-06-01', done: ['safe'] },
+};
 const source = (events: BabyEvent[], extra: Partial<ExportSource> = {}): ExportSource => ({
   timeZone: TZ,
   children: [
     {
       id: id(900),
       details,
-      sleepSettings: SETTINGS,
+      ...EXTRAS,
       photo: PHOTO,
       events,
       milestones: [ROLLED],
@@ -91,7 +97,7 @@ describe('backup', () => {
             {
               id: id(900),
               details,
-              sleepSettings: SETTINGS,
+              ...EXTRAS,
               photo: PHOTO,
               events: events.map((event) => {
                 const { createdBy, ...rest } = event;

@@ -16,9 +16,13 @@ import {
   type QuerySnapshot,
 } from 'firebase/firestore';
 import { z } from 'zod';
+import type { ChildSettings } from '@/domain/backup/backup';
+import { careSettingsSchema } from '@/domain/family/care';
 import { childDetailsSchema, type Child, type ChildDetails } from '@/domain/family/child';
 import { cleanMemberName, familySchema, roleLabels, type Family } from '@/domain/family/family';
-import { sleepSettingsSchema, type SleepSettings } from '@/domain/sleep/settings';
+import { sleepPlanSchema } from '@/domain/guides/sleep-plan';
+import { routineSchema } from '@/domain/routine/routine';
+import { sleepSettingsSchema } from '@/domain/sleep/settings';
 import { database, write } from './database';
 import { guarded, type Fail, type Next } from './observe';
 
@@ -101,6 +105,9 @@ export const observeChildren = (familyId: string, next: Next<Child[] | null>, fa
                 .nullable()
                 .catch(null)
                 .parse(d.get('sleepSettings')),
+              careSettings: careSettingsSchema.nullable().catch(null).parse(d.get('careSettings')),
+              routine: routineSchema.nullable().catch(null).parse(d.get('routine')),
+              sleepPlan: sleepPlanSchema.nullable().catch(null).parse(d.get('sleepPlan')),
               deleting: 'deletingAt' in d.data(),
             })),
       next,
@@ -235,15 +242,16 @@ export const updateChild = (
     }),
   );
 
-export const updateSleepSettings = (
+/** Um ajuste por vez. `null` volta ao padrão. */
+export const updateChildSettings = (
   uid: string,
   familyId: string,
   childId: string,
-  sleepSettings: SleepSettings | null,
+  change: Partial<ChildSettings>,
 ) =>
   write(
     updateDoc(childRef(familyId, childId), {
-      sleepSettings,
+      ...change,
       updatedBy: uid,
       updatedAt: serverTimestamp(),
     }),

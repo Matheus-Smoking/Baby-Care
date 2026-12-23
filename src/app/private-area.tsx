@@ -62,7 +62,9 @@ const GrowthPage = lazy(() => import('./growth-page'));
 const MilestonesPage = lazy(() => import('./milestones-page'));
 const FoodsPage = lazy(() => import('./foods-page'));
 const HealthPage = lazy(() => import('./health-page'));
+const ShortcutsPage = lazy(() => import('./shortcuts-page'));
 const childPages = [
+  { path: 'ajustes/atalhos', Page: ShortcutsPage },
   { path: 'historico', Page: HistoryPage },
   { path: 'relatorios', Page: ReportsPage },
   { path: 'crescimento', Page: GrowthPage },

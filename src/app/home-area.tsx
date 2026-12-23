@@ -8,6 +8,7 @@ import {
   type RecordScope,
   type Timers,
 } from '@/data/record-repository';
+import { typeLabels } from '@/domain/events/describe';
 import { isType } from '@/domain/events/event';
 import type { Child } from '@/domain/family/child';
 import { finishNursing, isUnusuallyLongNursing, sideTotals } from '@/domain/feeding/nursing';
@@ -15,7 +16,8 @@ import { HISTORY_DAYS, type PlannedSleep } from '@/domain/sleep/prediction';
 import { nightOf } from '@/domain/sleep/settings';
 import { finishSleep, isUnusuallyLong } from '@/domain/sleep/sleep';
 import { addDays, type CivilDate } from '@/domain/time/civil-date';
-import { DAY, startOfDay } from '@/domain/time/clock';
+import { DAY, HOUR, startOfDay } from '@/domain/time/clock';
+import { PlainTimerCard } from '@/features/care/plain-timer';
 import { NursingCard } from '@/features/feeding/nursing-card';
 import { CloseDosesAlert } from '@/features/health/close-doses-alert';
 import { HomeScreen } from '@/features/home/home-screen';
@@ -28,6 +30,7 @@ import { recordActions } from './record-actions';
 import {
   AdjustSleep,
   authorName,
+  plainEnd,
   RecordSheets,
   ReviewTimer,
   type SheetProps,
@@ -78,6 +81,8 @@ export function useRecords(
 }
 
 const NONE: PlannedSleep[] = [];
+/** Acima disso, provavelmente esqueceram o cronômetro ligado. */
+const LONG_TUMMY = HOUR;
 
 interface HomeAreaProps {
   scope: RecordScope;
@@ -125,7 +130,7 @@ export function HomeArea(props: HomeAreaProps) {
     return <Skeleton label="Abrindo os registros" />;
 
   const list = events.value.events;
-  const { sleep, nursing, broken } = timers.value;
+  const { sleep, nursing, pumping, tummyTime, broken } = timers.value;
   const open = (path: string) => () => void navigate(path, { preventScrollReset: true });
 
   const wakeUp = () => {
@@ -144,13 +149,22 @@ export function HomeArea(props: HomeAreaProps) {
     else actions.finishNursing(nursing, { type: 'nursing', note: null, ...result });
   };
 
-  const running = (sleep ?? nursing ?? broken[0]) && (
+  const stopTummy = () => {
+    if (!tummyTime) return;
+    const { startAt } = tummyTime;
+    const endAt = plainEnd(tummyTime);
+    if (endAt - startAt > LONG_TUMMY) open('/encerrar/brucos')();
+    else
+      actions.finishPlain(tummyTime, { type: 'tummyTime', startAt, endAt, note: null, data: {} });
+  };
+
+  const running = (sleep ?? nursing ?? pumping ?? tummyTime ?? broken[0]) && (
     <div className="flex flex-col gap-3">
       {broken.map((timer) => (
         <div key={timer.kind} role="alert" className="rounded-card bg-sunken p-5">
           <p>
-            O cronômetro de {timer.kind === 'sleep' ? 'sono' : 'mamada'} está com dados inválidos e
-            não pode ser lido.
+            O cronômetro de {typeLabels[timer.kind].toLowerCase()} está com dados inválidos e não
+            pode ser lido.
           </p>
           {editable && (
             <Button
@@ -184,6 +198,22 @@ export function HomeArea(props: HomeAreaProps) {
           onFinish={stopNursing}
         />
       )}
+      {pumping && (
+        <PlainTimerCard
+          kind="pumping"
+          timer={pumping}
+          {...{ timeZone, editable }}
+          onFinish={open('/encerrar/ordenha')}
+        />
+      )}
+      {tummyTime && (
+        <PlainTimerCard
+          kind="tummyTime"
+          timer={tummyTime}
+          {...{ timeZone, editable }}
+          onFinish={stopTummy}
+        />
+      )}
     </div>
   );
 
@@ -212,6 +242,7 @@ export function HomeArea(props: HomeAreaProps) {
         unreadable={events.value.unreadable}
         sleepTimer={sleep}
         nursingTimer={nursing}
+        busy={{ pumping: pumping !== null, tummyTime: tummyTime !== null }}
         running={running}
         alerts={
           <CloseDosesAlert
@@ -240,6 +271,10 @@ export function HomeArea(props: HomeAreaProps) {
                 onTemperature: open('/novo/temperatura'),
                 onMedicine: open('/novo/remedio'),
                 onMeasurement: open('/novo/medidas'),
+                onPumping: open('/novo/ordenha'),
+                onTummyTime: open('/novo/brucos'),
+                onActivity: open('/novo/atividade'),
+                onPotty: open('/novo/penico'),
                 onOpen: (event) => open(`/registro/${event.id}`)(),
               }
             : null

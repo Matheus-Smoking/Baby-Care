@@ -81,6 +81,40 @@ export const symptomSchema = z.enum([
 ]);
 export type Symptom = z.infer<typeof symptomSchema>;
 
+// ---- Ordenha, bruços, atividades e penico
+
+export const PUMP_MAX_ML = 500;
+const pumped = z.number().int().min(0).max(PUMP_MAX_ML).nullable();
+/** O total cobre os lados informados; com os dois, é a soma deles. */
+const pumpingDataSchema = z
+  .object({
+    leftMl: pumped,
+    rightMl: pumped,
+    totalMl: z
+      .number()
+      .int()
+      .min(1)
+      .max(2 * PUMP_MAX_ML),
+  })
+  .refine(({ leftMl, rightMl, totalMl }) =>
+    leftMl !== null && rightMl !== null
+      ? leftMl + rightMl === totalMl
+      : totalMl >= (leftMl ?? rightMl ?? 0),
+  );
+export type PumpingData = z.infer<typeof pumpingDataSchema>;
+
+export const ACTIVITY_NAME_MAX = 40;
+export const activityKindSchema = z.enum(['bath', 'walk', 'reading', 'play', 'custom']);
+export type ActivityKind = z.infer<typeof activityKindSchema>;
+const activityDataSchema = z
+  .object({
+    kind: activityKindSchema,
+    /** Só na atividade criada pela família. */
+    name: z.string().trim().min(1).max(ACTIVITY_NAME_MAX).nullable(),
+  })
+  .refine(({ kind, name }) => (kind === 'custom') === (name !== null));
+export type ActivityData = z.infer<typeof activityDataSchema>;
+
 const common = { startAt: instant, note: z.string().min(1).max(NOTE_MAX).nullable() };
 
 /** O que a pessoa registra, sem identificação nem autoria. */
@@ -150,6 +184,37 @@ export const recordSchema = z
         photo: z.boolean(),
       }),
     }),
+    z.object({
+      ...common,
+      type: z.literal('pumping'),
+      endAt: instant.nullable(),
+      data: pumpingDataSchema,
+    }),
+    z.object({
+      ...common,
+      type: z.literal('tummyTime'),
+      endAt: instant,
+      data: z.object({}),
+    }),
+    z.object({
+      ...common,
+      type: z.literal('contraction'),
+      endAt: instant,
+      data: z.object({}),
+    }),
+    z.object({
+      ...common,
+      type: z.literal('activity'),
+      endAt: instant.nullable(),
+      data: activityDataSchema,
+    }),
+    z.object({
+      ...common,
+      type: z.literal('potty'),
+      endAt: z.null(),
+      /** Os dois falsos: sentou e não fez. */
+      data: z.object({ pee: z.boolean(), poop: z.boolean() }),
+    }),
   ])
   .refine(({ startAt, endAt }) => endAt === null || endAt > startAt);
 
@@ -195,6 +260,11 @@ export const nursingTimerSchema = z.object({
   data: z.object({ segments: z.array(openSegment).min(1).max(100) }),
 });
 export type NursingTimer = z.infer<typeof nursingTimerSchema>;
+
+/** Ordenha, bruços e contração: só contam o tempo. */
+export const plainTimerSchema = z.object({ ...timerCommon, data: z.object({}) });
+export type PlainTimer = z.infer<typeof plainTimerSchema>;
+export type PlainTimerKind = 'pumping' | 'tummyTime' | 'contraction';
 
 // ---- Conferência de horários
 

@@ -1,4 +1,4 @@
-import { Database, Moon, Users } from 'lucide-react';
+import { Database, LayoutGrid, Moon, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/ui/button';
@@ -45,6 +45,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
         label="Mais ajustes"
         links={[
           { to: '/ajustes/sono', label: 'Ajustes de sono', Icon: Moon },
+          { to: '/ajustes/atalhos', label: 'Atalhos e atividades', Icon: LayoutGrid },
           { to: '/ajustes/familia', label: 'Família e convites', Icon: Users },
           { to: '/ajustes/dados', label: 'Backup e exclusão de dados', Icon: Database },
         ]}

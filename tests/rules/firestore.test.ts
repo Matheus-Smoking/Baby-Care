@@ -336,6 +336,69 @@ describe('validação da criança', () => {
   });
 });
 
+describe('atalhos e atividades', () => {
+  const change = (uid: string, settings: object) =>
+    updateDoc(doc(as(uid), 'families/f/children/c'), {
+      ...settings,
+      updatedBy: uid,
+      updatedAt: now(),
+    });
+  const save = (uid: string, careSettings: unknown) => change(uid, { careSettings });
+  const ten = Array.from({ length: 10 }, (_, i) => `${i}`.repeat(40));
+  test('quem edita salva, inclusive no limite, e volta ao padrão', async () => {
+    await assertSucceeds(save('ana', { hidden: ['potty'], activities: ten }));
+    await assertSucceeds(save('caio', null));
+    await assertFails(save('vera', null));
+    await assertFails(save('intruso', null));
+  });
+  test.each([
+    ['esconder o sono', { hidden: ['sleep'], activities: [] }],
+    ['campo a mais', { hidden: [], activities: [], x: 1 }],
+    ['lista ausente', { hidden: [] }],
+    ['11 atividades', { hidden: [], activities: [...ten, 'x'] }],
+    ['última atividade longa', { hidden: [], activities: [...ten.slice(1), 'a'.repeat(41)] }],
+    ['atividade que não é texto', { hidden: [], activities: [1] }],
+  ])('recusa %s', (_, settings) => assertFails(save('ana', settings)));
+
+  const nap = { start: 540, minutes: 60 };
+  const routine = { wake: 420, bed: 1170, naps: Array(6).fill(nap) };
+  const sleepPlan = { goal: 'settle', startedOn: '2026-12-01', done: ['safe', 'drowsy'] };
+  test('ajustes no limite passam como no aplicativo e na restauração', async () => {
+    const careSettings = {
+      hidden: ['nursing', 'bottle', 'diaper', 'solids', 'temperature', 'medicine', 'potty'],
+      activities: ten,
+    };
+    const night = { start: 1140, end: 420 };
+    const sleepSettings = { awake: { min: 60, max: 90 }, adjust: 5, naps: 3, night };
+    const done = ['safe', 'routine', 'drowsy', 'calm', 'quiet', 'daytime', 'cues', 'before'];
+    const restored = doc(as('ana'), 'families/f/children/restaurada');
+    await assertSucceeds(setDoc(restored, child('ana', { sleepSettings, careSettings })));
+    const audit = { updatedBy: 'ana', updatedAt: now() };
+    await assertSucceeds(
+      updateDoc(restored, { ...audit, routine, sleepPlan: { ...sleepPlan, done } }),
+    );
+    await assertSucceeds(updateDoc(restored, { ...audit, name: 'a'.repeat(40) }));
+    await assertSucceeds(updateDoc(restored, { ...audit, careSettings: null }));
+    await assertSucceeds(updateDoc(restored, { ...audit, careSettings }));
+    await assertFails(updateDoc(restored, { ...audit, routine: { ...routine, bed: 1 } }));
+  });
+  test('rotina e plano: quem edita apaga, o leitor não', async () => {
+    await assertSucceeds(change('caio', { routine: null, sleepPlan: null }));
+    await assertFails(change('vera', { routine: null }));
+    await assertFails(change('intruso', { sleepPlan: null }));
+  });
+  test.each([
+    ['rotina com 7 sonecas', { routine: { ...routine, naps: Array(7).fill(nap) } }],
+    ['última soneca inválida', { routine: { ...routine, naps: [nap, { start: 540 }] } }],
+    ['dormir de tarde', { routine: { ...routine, bed: 1019 } }],
+    ['rotina com campo a mais', { routine: { ...routine, x: 1 } }],
+    ['rotina em texto', { routine: 'x' }],
+    ['objetivo desconhecido', { sleepPlan: { ...sleepPlan, goal: 'x' } }],
+    ['passo desconhecido', { sleepPlan: { ...sleepPlan, done: ['x'] } }],
+    ['respostas de saúde no plano', { sleepPlan: { ...sleepPlan, concerns: ['fever'] } }],
+  ])('recusa %s', (_, settings) => assertFails(change('ana', settings)));
+});
+
 describe('foto', () => {
   const save = (uid: string, extra = {}, id = 'avatar') =>
     setDoc(doc(as(uid), `families/f/children/c/media/${id}`), avatar(uid, extra));
@@ -559,6 +622,13 @@ describe('registros e cronômetros', () => {
     ['remédio com próximo horário', other('medicine', { ...medicine, nextAt: 1_900_000_000_000 })],
     ['refeição', other('solids', meal)],
     ['refeição com 12 alimentos', other('solids', { ...meal, foods: [...foods11, foods11[0]] })],
+    ['ordenha com fim', other('pumping', { leftMl: 60, rightMl: 50, totalMl: 110 }, ago(1))],
+    ['ordenha só com total', other('pumping', { leftMl: null, rightMl: null, totalMl: 80 })],
+    ['bruços', other('tummyTime', {}, ago(1))],
+    ['contração', other('contraction', {}, ago(1))],
+    ['banho', other('activity', { kind: 'bath', name: null })],
+    ['atividade da família', other('activity', { kind: 'custom', name: 'Natação' }, ago(1))],
+    ['penico sem resultado', other('potty', { pee: false, poop: false })],
     ['refeição com sintoma e foto', other('solids', { ...meal, symptoms: ['rash'], photo: true })],
   ])('aceita %s', (_, data) => assertSucceeds(add('ana', data)));
 
@@ -584,6 +654,16 @@ describe('registros e cronômetros', () => {
     ['dose em texto', other('medicine', { ...medicine, dose: '5' })],
     ['dose sugerida', other('medicine', { ...medicine, suggested: 5 })],
     ['unidade desconhecida', other('medicine', { ...medicine, unit: 'colher' })],
+    ['ordenha com soma errada', other('pumping', { leftMl: 60, rightMl: 50, totalMl: 90 })],
+    ['ordenha menor que o lado', other('pumping', { leftMl: 60, rightMl: null, totalMl: 50 })],
+    ['ordenha zerada', other('pumping', { leftMl: 0, rightMl: 0, totalMl: 0 })],
+    ['bruços sem fim', other('tummyTime', {})],
+    ['contração com dado a mais', other('contraction', { forte: true }, ago(1))],
+    ['bruços com dado a mais', other('tummyTime', { x: 1 }, ago(1))],
+    ['banho com nome', other('activity', { kind: 'bath', name: 'x' })],
+    ['atividade sem nome', other('activity', { kind: 'custom', name: null })],
+    ['nome de atividade longo', other('activity', { kind: 'custom', name: 'a'.repeat(41) })],
+    ['penico com fim', other('potty', { pee: true, poop: false }, ago(1))],
     ['refeição vazia', other('solids', { ...meal, foods: [] })],
     ['13 alimentos', other('solids', { ...meal, foods: Array(13).fill(meal.foods[0]) })],
     ['alimento sem nome', other('solids', { ...meal, foods: [{ name: '', acceptance: null }] })],
@@ -617,6 +697,24 @@ describe('registros e cronômetros', () => {
       }),
     ],
   ])('recusa %s', (_, data) => assertFails(add('ana', data)));
+
+  test('cronômetro de ordenha e bruços só guarda o tempo, e vira o registro', async () => {
+    const start = (kind: string, extra = {}) =>
+      setDoc(doc(as('caio'), TIMERS, kind), timer('caio', eid('novo'), { data: {}, ...extra }));
+    await assertFails(start('pumping', { data: { ml: 1 } }));
+    await assertFails(start('banho'));
+    await assertSucceeds(start('contraction'));
+    await assertSucceeds(start('tummyTime'));
+    // Outra pessoa encerra e mantém quem iniciou.
+    await assertSucceeds(
+      setDoc(doc(as('ana'), EVENTS, eid('novo')), {
+        ...other('tummyTime', {}, ago(1)),
+        startAt: startedAt,
+        createdBy: 'caio',
+        createdAt: startedAt,
+      }),
+    );
+  });
 
   test('criança inexistente não recebe registro nem cronômetro', async () => {
     const ghost = 'families/f/children/fantasma';

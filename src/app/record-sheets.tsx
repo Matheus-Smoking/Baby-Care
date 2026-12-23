@@ -2,12 +2,16 @@ import { useCallback, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
 import { observeRecordPhoto } from '@/data/family-repository';
 import { observeType, type Place, type Timers } from '@/data/record-repository';
-import { isType, type BabyEvent, type EventType } from '@/domain/events/event';
+import { isType, type BabyEvent, type EventType, type PlainTimer } from '@/domain/events/event';
 import type { Child } from '@/domain/family/child';
 import { foodHistory } from '@/domain/feeding/foods';
 import { finishNursing, suggestedSide } from '@/domain/feeding/nursing';
 import type { NightPeriod } from '@/domain/sleep/settings';
 import { finishSleep, runningSleep } from '@/domain/sleep/sleep';
+import { StartPlainTimer } from '@/features/care/plain-timer';
+import { PottyForm } from '@/features/care/potty-form';
+import { PumpingForm } from '@/features/care/pumping-form';
+import { ActivityForm, PlainForm } from '@/features/care/timed-form';
 import { DiaperForm, QuickDiaper } from '@/features/diapers/diaper-form';
 import { BottleForm } from '@/features/feeding/bottle-form';
 import { NursingForm } from '@/features/feeding/nursing-form';
@@ -245,6 +249,37 @@ function NewRecord(props: SheetProps) {
       return <MedicineSheet {...sheet} />;
     case 'medidas':
       return <MeasurementSheet {...sheet} />;
+    case 'ordenha':
+    case 'brucos': {
+      const kind = form === 'ordenha' ? 'pumping' : 'tummyTime';
+      return (
+        <StartPlainTimer
+          kind={kind}
+          onStart={() => {
+            if (!timers[kind]) actions.startPlain(kind);
+            onClose();
+          }}
+          onManual={swap(`/novo/${form}-passada`)}
+          onClose={onClose}
+        />
+      );
+    }
+    case 'ordenha-passada':
+      return <PumpingForm {...common} title="Registrar ordenha" />;
+    case 'brucos-passada':
+      return <PlainForm {...common} type="tummyTime" title="Registrar bruços" />;
+    case 'contracao':
+      return <PlainForm {...common} type="contraction" title="Registrar contração" />;
+    case 'atividade':
+      return (
+        <ActivityForm
+          {...common}
+          title="Atividade"
+          custom={props.child.careSettings?.activities ?? []}
+        />
+      );
+    case 'penico':
+      return <PottyForm {...common} />;
     default:
       return <Navigate to={home} replace />;
   }
@@ -299,6 +334,23 @@ function EditForm({ event, ...props }: SheetProps & { event: BabyEvent }) {
       return <MedicineSheet {...props} initial={event} />;
     case 'measurement':
       return <MeasurementSheet {...props} initial={event} />;
+    case 'pumping':
+      return <PumpingForm {...common} title="Editar ordenha" initial={event} />;
+    case 'tummyTime':
+      return <PlainForm {...common} type="tummyTime" title="Editar bruços" initial={event} />;
+    case 'contraction':
+      return <PlainForm {...common} type="contraction" title="Editar contração" initial={event} />;
+    case 'activity':
+      return (
+        <ActivityForm
+          {...common}
+          title="Editar atividade"
+          initial={event}
+          custom={props.child.careSettings?.activities ?? []}
+        />
+      );
+    case 'potty':
+      return <PottyForm {...common} initial={event} />;
   }
 }
 
@@ -320,6 +372,9 @@ export function AdjustSleep({ actions, timers, timeZone, birthAt, home }: SheetP
   );
 }
 
+/** Relógio adiantado de outro aparelho não pode gerar fim antes do início. */
+export const plainEnd = ({ startAt }: PlainTimer) => Math.max(Date.now(), startAt + 1000);
+
 const REVIEW = 'O cronômetro ficou ligado por bastante tempo. Confira os horários antes de salvar.';
 
 export function ReviewTimer({
@@ -333,7 +388,11 @@ export function ReviewTimer({
 }: SheetProps) {
   const { kind } = useParams();
   const onClose = useClose(home);
-  const { sleep, nursing } = timers;
+  const { sleep, nursing, pumping, tummyTime } = timers;
+  const plain = useFirst(() => {
+    const timer = kind === 'ordenha' ? pumping : kind === 'brucos' ? tummyTime : null;
+    return timer && { timer, startAt: timer.startAt, endAt: plainEnd(timer) };
+  });
   const first = useFirst(() =>
     kind === 'sono' && sleep
       ? { timer: sleep, result: finishSleep(sleep, Date.now(), timeZone, night) }
@@ -370,6 +429,28 @@ export function ReviewTimer({
         suggested={null}
         onSave={(record) => actions.finishNursing(timer, record)}
         onDelete={() => actions.discard('nursing', timer)}
+      />
+    );
+  }
+  if (plain) {
+    const { timer, startAt, endAt } = plain;
+    const base = { timeZone, birthAt, deleteLabel: 'Descartar', onClose };
+    return kind === 'ordenha' ? (
+      <PumpingForm
+        {...base}
+        title="Quanto saiu?"
+        initial={{ startAt, endAt }}
+        onSave={(record) => actions.finishPlain(timer, record)}
+        onDelete={() => actions.discard('pumping', timer)}
+      />
+    ) : (
+      <PlainForm
+        {...base}
+        type="tummyTime"
+        title="Conferir bruços"
+        initial={{ startAt, endAt, note: null }}
+        onSave={(record) => actions.finishPlain(timer, record)}
+        onDelete={() => actions.discard('tummyTime', timer)}
       />
     );
   }

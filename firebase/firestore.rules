@@ -264,12 +264,61 @@ service cloud.firestore {
               && s.night.start is int && s.night.start >= 1020 && s.night.start <= 1380
               && s.night.end is int && s.night.end >= 240 && s.night.end <= 600)));
         }
+        function shortText(list, i) {
+          return list.size() <= i || text(list[i], 40);
+        }
+        // Limites iguais aos de src/domain/family/care.ts.
+        function validCareSettings(s) {
+          return s == null || (s is map
+            && s.keys().hasOnly(['hidden', 'activities']) && s.keys().hasAll(['hidden', 'activities'])
+            && s.hidden is list && s.hidden.size() <= 11
+            && s.hidden.hasOnly(['nursing', 'bottle', 'diaper', 'solids', 'temperature', 'medicine',
+              'measurement', 'pumping', 'tummyTime', 'activity', 'potty'])
+            && s.activities is list && s.activities.size() <= 10
+            && shortText(s.activities, 0) && shortText(s.activities, 1)
+            && shortText(s.activities, 2) && shortText(s.activities, 3)
+            && shortText(s.activities, 4) && shortText(s.activities, 5)
+            && shortText(s.activities, 6) && shortText(s.activities, 7)
+            && shortText(s.activities, 8) && shortText(s.activities, 9));
+        }
+        // Limites iguais aos de src/domain/routine/routine.ts, em minutos.
+        function nap(list, i) {
+          return list.size() <= i || (list[i].keys().hasOnly(['start', 'minutes'])
+            && list[i].start is int && list[i].start >= 240 && list[i].start <= 1425
+            && list[i].minutes is int && list[i].minutes >= 10 && list[i].minutes <= 240);
+        }
+        function validRoutine(s) {
+          return s == null || (s.keys().hasOnly(['wake', 'bed', 'naps'])
+            && s.wake is int && s.wake >= 240 && s.wake <= 600
+            && s.bed is int && s.bed >= 1020 && s.bed <= 1425
+            && s.naps is list && s.naps.size() <= 6
+            && nap(s.naps, 0) && nap(s.naps, 1) && nap(s.naps, 2)
+            && nap(s.naps, 3) && nap(s.naps, 4) && nap(s.naps, 5));
+        }
+        // Passos de src/domain/guides/sleep-plan.ts.
+        function validSleepPlan(s) {
+          return s == null || (s.keys().hasOnly(['goal', 'startedOn', 'done'])
+            && s.goal in ['settle', 'nights', 'naps']
+            && civilDate(s.startedOn)
+            && s.done is list && s.done.size() <= 10
+            && s.done.hasOnly(['safe', 'routine', 'drowsy', 'calm', 'quiet', 'daytime', 'cues',
+              'before']));
+        }
+        function kept(field) {
+          return resource != null
+            && request.resource.data.get(field, null) == resource.data.get(field, null);
+        }
         function validChild() {
           let d = request.resource.data;
           return d.keys().hasOnly(['name', 'birthDate', 'dueDate', 'sexForCurves',
-              'sleepSettings', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt', 'schemaVersion'])
+              'sleepSettings', 'careSettings', 'routine', 'sleepPlan', 'createdBy', 'createdAt',
+              'updatedBy', 'updatedAt', 'schemaVersion'])
             && d.keys().hasAll(['dueDate', 'sexForCurves'])
-            && validSleepSettings(d.get('sleepSettings', null))
+            // Só confere o ajuste que mudou: os quatro juntos passariam do limite de expressões.
+            && (kept('sleepSettings') || validSleepSettings(d.get('sleepSettings', null)))
+            && (kept('careSettings') || validCareSettings(d.get('careSettings', null)))
+            && (kept('routine') || validRoutine(d.get('routine', null)))
+            && (kept('sleepPlan') || validSleepPlan(d.get('sleepPlan', null)))
             && text(d.name, 40)
             && civilDate(d.birthDate)
             // Um dia de folga: em alguns fusos já é amanhã em relação ao UTC.
@@ -385,6 +434,26 @@ service cloud.firestore {
               'breathing', 'drowsy', 'other'])
             && data.photo is bool;
         }
+        function pumped(value) {
+          return value == null || (value is int && value >= 0 && value <= 500);
+        }
+        function pumping(data) {
+          return data.keys().hasOnly(['leftMl', 'rightMl', 'totalMl'])
+            && pumped(data.leftMl) && pumped(data.rightMl)
+            && data.totalMl is int && data.totalMl >= 1 && data.totalMl <= 1000
+            && (data.leftMl == null || data.leftMl <= data.totalMl)
+            && (data.rightMl == null || data.rightMl <= data.totalMl)
+            && (data.leftMl == null || data.rightMl == null
+              || data.leftMl + data.rightMl == data.totalMl);
+        }
+        function activity(data) {
+          return data.keys().hasOnly(['kind', 'name'])
+            && ((data.kind in ['bath', 'walk', 'reading', 'play'] && data.name == null)
+              || (data.kind == 'custom' && text(data.name, 40)));
+        }
+        function potty(data) {
+          return data.keys().hasOnly(['pee', 'poop']) && data.pee is bool && data.poop is bool;
+        }
         function lasting(d) {
           return pastInstant(d.endAt) && d.endAt > d.startAt
             && d.endAt <= d.startAt + duration.value(48, 'h');
@@ -405,13 +474,17 @@ service cloud.firestore {
                 || (d.type == 'measurement' && d.endAt == null && measurement(d.data))
                 || (d.type == 'temperature' && d.endAt == null && temperature(d.data))
                 || (d.type == 'medicine' && d.endAt == null && medicine(d.data))
-                || (d.type == 'solids' && d.endAt == null && solids(d.data)));
+                || (d.type == 'solids' && d.endAt == null && solids(d.data))
+                || (d.type == 'pumping' && (d.endAt == null || lasting(d)) && pumping(d.data))
+                || (d.type in ['tummyTime', 'contraction'] && lasting(d) && d.data.size() == 0)
+                || (d.type == 'activity' && (d.endAt == null || lasting(d)) && activity(d.data))
+                || (d.type == 'potty' && d.endAt == null && potty(d.data)));
           }
           // Quem encerra o cronômetro de outra pessoa mantém a autoria de quem iniciou.
           function fromTimer() {
             let d = request.resource.data;
             let timer = get(timerPath(d.type)).data;
-            return d.type in ['sleep', 'nursing']
+            return d.type in ['sleep', 'nursing', 'pumping', 'tummyTime', 'contraction']
               && timer.eventId == eventId
               && timer.createdBy == d.createdBy
               && timer.createdAt == d.createdAt;
@@ -438,7 +511,8 @@ service cloud.firestore {
               && pastInstant(d.startAt)
               && pastInstant(d.createdAt)
               && ((kind == 'sleep' && sleepKind(d.data))
-                || (kind == 'nursing' && nursingSegments(d.data)));
+                || (kind == 'nursing' && nursingSegments(d.data))
+                || (kind in ['pumping', 'tummyTime', 'contraction'] && d.data.size() == 0));
           }
           function startsNew() {
             // Reservar o ID de um registro que já existe impediria de encerrar o cronômetro.

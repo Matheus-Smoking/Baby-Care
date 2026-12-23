@@ -14,12 +14,16 @@ import {
   updateRecord,
   updateTimer,
   type RecordScope,
+  type TimerKind,
 } from '@/data/record-repository';
+import { typeLabels } from '@/domain/events/describe';
 import type {
   BabyEvent,
   BabyRecord,
   EventType,
   NursingTimer,
+  PlainTimer,
+  PlainTimerKind,
   RecordOf,
   Side,
   SleepKind,
@@ -36,7 +40,18 @@ const NOT_SAVED =
 const MOVED = 'Não deu para desfazer: outro cronômetro já começou. O registro continua salvo.';
 const TAKEN = 'Outra pessoa da família já tinha iniciado. Mostrando o cronômetro dela.';
 
-const NEW_TYPES: readonly EventType[] = ['solids', 'measurement', 'temperature', 'medicine'];
+/** Tipos posteriores à versão 0.5. */
+const NEW_TYPES: readonly EventType[] = [
+  'solids',
+  'measurement',
+  'temperature',
+  'medicine',
+  'pumping',
+  'tummyTime',
+  'activity',
+  'potty',
+  'contraction',
+];
 export const RULES_NEEDED =
   'O banco recusou o registro. As regras novas do Firestore podem não ter sido publicadas.';
 
@@ -50,7 +65,7 @@ export function recordActions(scope: RecordScope, save: Save, night: NightPeriod
       ? 'Registro salvo. Ele está no Histórico, na data dele.'
       : 'Registro salvo';
   };
-  /** Tipos da versão 0.6 dependem das regras novas do banco. */
+  /** Eles dependem das regras novas do banco. */
   const refusedFor = ({ type }: BabyRecord) =>
     NEW_TYPES.includes(type) ? { refused: RULES_NEEDED } : {};
 
@@ -162,7 +177,23 @@ export function recordActions(scope: RecordScope, save: Save, night: NightPeriod
       });
     },
 
-    discard(kind: 'sleep' | 'nursing', timer: { eventId: string }) {
+    startPlain(kind: PlainTimerKind) {
+      save(startTimer(scope, kind, Date.now(), {}), {
+        message: `${typeLabels[kind]}: cronômetro iniciado`,
+        // Também é o que acontece com as regras antigas; a tela mostra o cronômetro se houver um.
+        refused:
+          'Não deu para iniciar. Outra pessoa já iniciou, ou faltam as regras novas do banco.',
+      });
+    },
+    finishPlain(timer: PlainTimer, record: RecordOf<PlainTimerKind>) {
+      save(finishTimer(scope, timer, record), {
+        message: 'Registro salvo',
+        undo: () => save(resumeTimer(scope, record.type, timer), { refused: MOVED }),
+        refused: NOT_SAVED,
+      });
+    },
+
+    discard(kind: TimerKind, timer: { eventId: string }) {
       save(discardTimer(scope, kind, timer), { message: 'Cronômetro descartado, sem registro' });
     },
   };

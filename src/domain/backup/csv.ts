@@ -47,6 +47,9 @@ const HEADER = [
 
 const minutes = (ms: number) => Math.round(ms / MINUTE);
 
+const lasted = ({ startAt, endAt }: BabyEvent) =>
+  endAt === null ? {} : { duration: minutes(endAt - startAt) };
+
 type Column =
   | 'duration'
   | 'left'
@@ -123,6 +126,25 @@ function values(
         ].join(', '),
       };
     }
+    case 'pumping': {
+      const { leftMl, rightMl, totalMl } = event.data;
+      return {
+        ...lasted(event),
+        amount: totalMl,
+        details: [
+          leftMl !== null && `esquerdo ${leftMl} ml`,
+          rightMl !== null && `direito ${rightMl} ml`,
+        ]
+          .filter(Boolean)
+          .join(', '),
+      };
+    }
+    case 'contraction':
+    case 'tummyTime':
+    case 'activity':
+      return lasted(event);
+    case 'potty':
+      return { details: describe(event, timeZone).detail.split(' · ')[0] ?? null };
   }
 }
 

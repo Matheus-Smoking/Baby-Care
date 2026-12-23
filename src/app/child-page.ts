@@ -21,7 +21,14 @@ export interface ChildPageProps {
   authorOf: ((uid: string) => string) | null;
 }
 
-const NO_TIMERS = { sleep: null, nursing: null, broken: [] };
+const NO_TIMERS = {
+  sleep: null,
+  nursing: null,
+  pumping: null,
+  tummyTime: null,
+  contraction: null,
+  broken: [],
+};
 
 /** Painéis de registro abertos dentro da página `home`, sem sair dela. */
 export function useSheets(

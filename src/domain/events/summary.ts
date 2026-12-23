@@ -46,6 +46,11 @@ export interface DayTotals {
   changes: number;
   pee: number;
   poop: number;
+  /** Leite retirado: nunca entra no que a criança tomou. */
+  pumpings: number;
+  pumpedMl: number;
+  tummyTime: number;
+  potties: number;
 }
 
 /** Vezes em que se alimentou, de qualquer forma. */
@@ -71,6 +76,10 @@ export function dayTotals(
     changes: 0,
     pee: 0,
     poop: 0,
+    pumpings: 0,
+    pumpedMl: 0,
+    tummyTime: 0,
+    potties: 0,
   };
   for (const event of events) {
     if (event.startAt < day.startAt || event.startAt >= day.endAt) continue;
@@ -93,6 +102,16 @@ export function dayTotals(
         totals.changes += 1;
         if (event.data.pee) totals.pee += 1;
         if (event.data.poop) totals.poop += 1;
+        break;
+      case 'pumping':
+        totals.pumpings += 1;
+        totals.pumpedMl += event.data.totalMl;
+        break;
+      case 'tummyTime':
+        totals.tummyTime += event.endAt - event.startAt;
+        break;
+      case 'potty':
+        totals.potties += 1;
     }
   }
   return totals;

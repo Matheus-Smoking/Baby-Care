@@ -13,7 +13,7 @@ import type { ExportedChild, RestorePlan } from '@/domain/backup/backup';
 import type { BabyRecord } from '@/domain/events/event';
 import type { Child } from '@/domain/family/child';
 import { database, write } from './database';
-import { childRef, newChild, savePhoto } from './family-repository';
+import { childRef, newChild, savePhoto, updateChildSettings } from './family-repository';
 import { milestonesRef, newMilestone, toMilestoneList } from './milestone-repository';
 import { eventsRef, stored, toEventList, type Place } from './record-repository';
 
@@ -21,7 +21,9 @@ import { eventsRef, stored, toEventList, type Place } from './record-repository'
 export async function readEverything(familyId: string, children: readonly Child[]) {
   let unreadable = 0;
   const result: ExportedChild[] = [];
-  for (const { id, name, birthDate, dueDate, sexForCurves, sleepSettings } of children) {
+  for (const child of children) {
+    const { id, name, birthDate, dueDate, sexForCurves, sleepSettings, careSettings } = child;
+    const { routine, sleepPlan } = child;
     const place = { familyId, childId: id };
     const [events, milestones, media] = await Promise.all([
       getDocsFromServer(query(eventsRef(place), orderBy('startAt'))),
@@ -41,6 +43,9 @@ export async function readEverything(familyId: string, children: readonly Child[
       id,
       details: { name, birthDate, dueDate, sexForCurves },
       sleepSettings,
+      careSettings,
+      routine,
+      sleepPlan,
       photo: avatar,
       events: list.events,
       milestones: achieved.milestones,
@@ -80,9 +85,16 @@ export async function restore(
   for (const { child, isNew, missing, missingMilestones } of plans) {
     const place = { familyId, childId: child.id };
     if (isNew) {
-      const { sleepSettings } = child;
-      const data = { ...newChild(uid, child.details), ...(sleepSettings && { sleepSettings }) };
+      const { sleepSettings, careSettings, routine, sleepPlan } = child;
+      const data = {
+        ...newChild(uid, child.details),
+        ...(sleepSettings && { sleepSettings }),
+        ...(careSettings && { careSettings }),
+      };
       await write(setDoc(childRef(familyId, child.id), data));
+      // Em dois pedidos: todos os ajustes num só passariam do limite das regras.
+      if (routine ?? sleepPlan)
+        await updateChildSettings(uid, familyId, child.id, { routine, sleepPlan });
       if (child.photo) await savePhoto(uid, familyId, child.id, 'avatar', child.photo);
     }
     // As fotos vão antes: se parar no meio, repetir a restauração ainda encontra o que falta.

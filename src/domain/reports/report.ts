@@ -29,6 +29,9 @@ export interface PeriodReport {
   changesPerDay: number | null;
   peePerDay: number | null;
   poopPerDay: number | null;
+  /** Médias só dos dias em que houve o registro. */
+  pumping: { days: number; mlPerDay: number | null; timesPerDay: number | null };
+  tummy: { days: number; perDay: number | null };
 }
 
 function reportOf(
@@ -51,13 +54,17 @@ function reportOf(
   };
   const fed = (t: DayTotals) => feedCount(t) > 0;
   const changed = (t: DayTotals) => t.changes > 0;
+  const pumped = (t: DayTotals) => t.pumpings > 0;
+  const onTummy = (t: DayTotals) => t.tummyTime > 0;
+  const daysWith = (has: (t: DayTotals) => boolean) =>
+    days.filter(({ totals }) => has(totals)).length;
   return {
     days,
     sleep,
     coverage: {
       sleep: sleep.recordedDays,
-      feeding: days.filter(({ totals }) => fed(totals)).length,
-      diaper: days.filter(({ totals }) => changed(totals)).length,
+      feeding: daysWith(fed),
+      diaper: daysWith(changed),
     },
     feedsPerDay: average(fed, feedCount),
     nursingPerDay: average(fed, (t) => t.nursingTime),
@@ -66,6 +73,12 @@ function reportOf(
     changesPerDay: average(changed, (t) => t.changes),
     peePerDay: average(changed, (t) => t.pee),
     poopPerDay: average(changed, (t) => t.poop),
+    pumping: {
+      days: daysWith(pumped),
+      mlPerDay: average(pumped, (t) => t.pumpedMl),
+      timesPerDay: average(pumped, (t) => t.pumpings),
+    },
+    tummy: { days: daysWith(onTummy), perDay: average(onTummy, (t) => t.tummyTime) },
   };
 }
 

@@ -7,8 +7,11 @@ import {
   type BabyRecord,
 } from '../events/event';
 import { milestoneIdSchema, milestoneSchema, type Milestone } from '../milestones/milestones';
-import { childDetailsSchema, type ChildDetails } from '../family/child';
-import { sleepSettingsSchema, type SleepSettings } from '../sleep/settings';
+import { childDetailsSchema, type Child, type ChildDetails } from '../family/child';
+import { careSettingsSchema } from '../family/care';
+import { sleepPlanSchema } from '../guides/sleep-plan';
+import { routineSchema } from '../routine/routine';
+import { sleepSettingsSchema } from '../sleep/settings';
 
 export const BACKUP_FORMAT = 1;
 /** As fotos pesam até 80 KB cada. */
@@ -35,6 +38,9 @@ const fileSchema = z.object({
       id: documentId,
       details: childDetailsSchema,
       sleepSettings: sleepSettingsSchema.nullable().catch(null),
+      careSettings: careSettingsSchema.nullable().catch(null).default(null),
+      routine: routineSchema.nullable().catch(null).default(null),
+      sleepPlan: sleepPlanSchema.nullable().catch(null).default(null),
       photo: z.unknown(),
       events: z.array(z.unknown()),
       // Ausentes em arquivos anteriores à versão 0.6.
@@ -46,7 +52,9 @@ const fileSchema = z.object({
 const eventMeta = z.object({ id: documentId, createdAt: z.number().int().nonnegative() });
 
 export type BackupEvent = BabyRecord & { id: string; createdAt: number };
-interface ChildExtras {
+/** Ajustes guardados na própria criança. */
+export type ChildSettings = Pick<Child, 'sleepSettings' | 'careSettings' | 'routine' | 'sleepPlan'>;
+interface ChildExtras extends ChildSettings {
   milestones: Milestone[];
   /** Fotos de refeições e conquistas. */
   photos: Record<string, string>;
@@ -54,7 +62,6 @@ interface ChildExtras {
 export interface BackupChild extends ChildExtras {
   id: string;
   details: ChildDetails;
-  sleepSettings: SleepSettings | null;
   photo: string | null;
   events: BackupEvent[];
 }
@@ -66,7 +73,6 @@ export interface Backup {
 export interface ExportedChild extends ChildExtras {
   id: string;
   details: ChildDetails;
-  sleepSettings: SleepSettings | null;
   photo: string | null;
   events: BabyEvent[];
 }
@@ -84,20 +90,13 @@ export function toBackupFile({ timeZone, children, authorOf }: ExportSource, now
       format: BACKUP_FORMAT,
       exportedAt: new Date(now).toISOString(),
       timeZone,
-      children: children.map(
-        ({ id, details, sleepSettings, photo: image, events, milestones, photos }) => ({
-          id,
-          details,
-          sleepSettings,
-          photo: image,
-          events: events.map(({ createdBy, ...event }) => ({
-            ...event,
-            author: authorOf(createdBy),
-          })),
-          milestones,
-          photos,
-        }),
-      ),
+      children: children.map(({ events, ...child }) => ({
+        ...child,
+        events: events.map(({ createdBy, ...event }) => ({
+          ...event,
+          author: authorOf(createdBy),
+        })),
+      })),
     },
     null,
     1,
@@ -155,6 +154,9 @@ export function parseBackup(text: string, now: number): ParsedBackup {
       id: child.id,
       details: child.details,
       sleepSettings: child.sleepSettings,
+      careSettings: child.careSettings,
+      routine: child.routine,
+      sleepPlan: child.sleepPlan,
       photo: image.success ? image.data : null,
       events: [...events.values()],
       milestones: [...milestones.values()],

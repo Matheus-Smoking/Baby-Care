@@ -41,6 +41,13 @@ const feedingReadings: Reading[] = [
   { label: 'Mamadeira por dia', read: (r) => volume(r.bottleMlPerDay) },
   { label: 'Refeições por dia', read: (r) => count(r.mealsPerDay) },
 ];
+const pumpingReadings: Reading[] = [
+  { label: 'Leite retirado por dia', read: (r) => volume(r.pumping.mlPerDay) },
+  { label: 'Vezes por dia', read: (r) => count(r.pumping.timesPerDay) },
+];
+const tummyReadings: Reading[] = [
+  { label: 'Tempo por dia', read: (r) => duration(r.tummy.perDay) },
+];
 const diaperReadings: Reading[] = [
   { label: 'Trocas por dia', read: (r) => count(r.changesPerDay) },
   { label: 'Com xixi', read: (r) => count(r.peePerDay) },
@@ -168,6 +175,25 @@ export function ReportsScreen({ current, previous, length, onLength }: ReportsSc
           whole,
         )}
       </Section>
+      {current.pumping.days + previous.pumping.days > 0 && (
+        <Section title="Ordenha">
+          <p className="text-muted">Leite retirado. Não entra na alimentação do bebê.</p>
+          <Comparison
+            readings={pumpingReadings}
+            {...{ current, previous, length }}
+            recorded={[current.pumping.days, previous.pumping.days]}
+          />
+        </Section>
+      )}
+      {current.tummy.days + previous.tummy.days > 0 && (
+        <Section title="Bruços">
+          <Comparison
+            readings={tummyReadings}
+            {...{ current, previous, length }}
+            recorded={[current.tummy.days, previous.tummy.days]}
+          />
+        </Section>
+      )}
     </div>
   );
 }

@@ -3,6 +3,8 @@ import { asleepTime } from '../sleep/sleep';
 import { formatDuration, formatTime } from '../time/clock';
 import type {
   Acceptance,
+  ActivityData,
+  ActivityKind,
   BabyEvent,
   Consistency,
   DoseUnit,
@@ -26,6 +28,11 @@ export const typeLabels: Record<EventType, string> = {
   measurement: 'Medidas',
   temperature: 'Temperatura',
   medicine: 'Remédio',
+  pumping: 'Ordenha',
+  tummyTime: 'Bruços',
+  activity: 'Atividade',
+  potty: 'Penico',
+  contraction: 'Contração',
 };
 
 export const kindLabels: Record<SleepKind, string> = { nap: 'Soneca', night: 'Sono da noite' };
@@ -83,6 +90,15 @@ export const symptomLabels: Record<Symptom, string> = {
   other: 'Outro',
 };
 
+export const activityLabels: Record<ActivityKind, string> = {
+  bath: 'Banho',
+  walk: 'Passeio',
+  reading: 'Leitura',
+  play: 'Brincadeira',
+  custom: 'Outra',
+};
+export const activityName = ({ kind, name }: ActivityData) => name ?? activityLabels[kind];
+
 /** "7,45": vírgula decimal, sem zeros à toa. */
 export const formatNumber = (value: number, digits = 2) =>
   value.toLocaleString('pt-BR', { maximumFractionDigits: digits });
@@ -100,6 +116,10 @@ export const formatMeasures = ({ weightG, heightMm, headMm }: MeasurementData) =
     .join(' · ');
 
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** "14:00" ou, com fim, "14:00 às 14:20". */
+const span = ({ startAt, endAt }: BabyEvent, timeZone: string) =>
+  [startAt, ...(endAt === null ? [] : [endAt])].map((at) => formatTime(at, timeZone)).join(' às ');
+const lasted = ({ startAt, endAt }: BabyEvent) => endAt !== null && formatDuration(endAt - startAt);
 const list = (...parts: (string | false | null)[]) => parts.filter(Boolean).join(' · ');
 
 /** Único texto de cada registro, igual em todas as telas. */
@@ -182,6 +202,44 @@ export function describe(event: BabyEvent, timeZone: string) {
         detail: list(
           foods.map(({ name }) => name).join(', '),
           symptoms.length > 0 && plural(symptoms.length, 'sintoma', 'sintomas'),
+          event.note,
+        ),
+      };
+    }
+    case 'pumping': {
+      const { leftMl, rightMl, totalMl } = event.data;
+      return {
+        title: 'Ordenha',
+        time: span(event, timeZone),
+        detail: list(
+          `${totalMl} ml`,
+          leftMl !== null && `esquerdo ${leftMl} ml`,
+          rightMl !== null && `direito ${rightMl} ml`,
+          lasted(event),
+          event.note,
+        ),
+      };
+    }
+    case 'contraction':
+    case 'tummyTime':
+      return {
+        title: typeLabels[event.type],
+        time: span(event, timeZone),
+        detail: list(lasted(event), event.note),
+      };
+    case 'activity':
+      return {
+        title: activityName(event.data),
+        time: span(event, timeZone),
+        detail: list(lasted(event), event.note),
+      };
+    case 'potty': {
+      const { pee, poop } = event.data;
+      return {
+        title: 'Penico',
+        time: start,
+        detail: list(
+          pee && poop ? 'xixi e cocô' : pee ? 'xixi' : poop ? 'cocô' : 'sentou e não fez',
           event.note,
         ),
       };

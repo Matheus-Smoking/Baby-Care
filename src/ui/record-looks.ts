@@ -1,12 +1,17 @@
 import {
+  Blocks,
   Droplets,
+  Dumbbell,
+  FlaskConical,
   Heart,
   Milk,
   Moon,
   Pill,
   Ruler,
   Thermometer,
+  Toilet,
   Utensils,
+  Waves,
   type LucideIcon,
 } from 'lucide-react';
 import type { Tone } from './tone';
@@ -21,4 +26,9 @@ export const recordLooks = {
   measurement: { Icon: Ruler, tone: 'growth' },
   temperature: { Icon: Thermometer, tone: 'health' },
   medicine: { Icon: Pill, tone: 'health' },
+  pumping: { Icon: FlaskConical, tone: 'feeding' },
+  tummyTime: { Icon: Dumbbell, tone: 'growth' },
+  activity: { Icon: Blocks, tone: 'accent' },
+  contraction: { Icon: Waves, tone: 'health' },
+  potty: { Icon: Toilet, tone: 'diaper' },
 } as const satisfies Record<string, { Icon: LucideIcon; tone: Tone }>;

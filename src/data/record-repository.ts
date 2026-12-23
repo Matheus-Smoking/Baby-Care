@@ -19,12 +19,15 @@ import type { ZodType } from 'zod';
 import {
   isType,
   nursingTimerSchema,
+  plainTimerSchema,
   recordSchema,
   sleepTimerSchema,
   type BabyEvent,
   type BabyRecord,
   type EventType,
   type NursingTimer,
+  type PlainTimer,
+  type PlainTimerKind,
   type RecordOf,
   type SleepTimer,
 } from '@/domain/events/event';
@@ -216,7 +219,7 @@ export const observeType = <T extends EventType>(
     fail,
   );
 
-export type TimerKind = 'sleep' | 'nursing';
+export type TimerKind = 'sleep' | 'nursing' | PlainTimerKind;
 /** Cronômetro ligado que não dá para interpretar: a única saída é descartá-lo. */
 export interface BrokenTimer {
   kind: TimerKind;
@@ -225,6 +228,9 @@ export interface BrokenTimer {
 export interface Timers {
   sleep: SleepTimer | null;
   nursing: NursingTimer | null;
+  pumping: PlainTimer | null;
+  tummyTime: PlainTimer | null;
+  contraction: PlainTimer | null;
   broken: BrokenTimer[];
 }
 
@@ -245,6 +251,9 @@ export const observeTimers = (place: Place, next: Next<Timers>, fail: Fail) =>
         return {
           sleep: find('sleep', sleepTimerSchema),
           nursing: find('nursing', nursingTimerSchema),
+          pumping: find('pumping', plainTimerSchema),
+          tummyTime: find('tummyTime', plainTimerSchema),
+          contraction: find('contraction', plainTimerSchema),
           broken,
         };
       },
@@ -366,7 +375,7 @@ export const restoreMeal = (
 
 // ---- Cronômetros
 
-type TimerData<K extends TimerKind> = (K extends 'sleep' ? SleepTimer : NursingTimer)['data'];
+type TimerData<K extends TimerKind> = NonNullable<Timers[K]>['data'];
 
 export const startTimer = <K extends TimerKind>(
   { uid, timeZone, ...place }: RecordScope,
@@ -423,7 +432,7 @@ export const discardTimer = (scope: RecordScope, kind: TimerKind, timer: { event
  */
 export function finishTimer(
   scope: RecordScope,
-  timer: SleepTimer | NursingTimer,
+  timer: SleepTimer | NursingTimer | PlainTimer,
   record: BabyRecord & { type: TimerKind },
 ) {
   const saved = put(scope, timer.eventId, record, timer);
