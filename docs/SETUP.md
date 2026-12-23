@@ -1,6 +1,6 @@
 # Configuração dos serviços externos
 
-Os itens abaixo dependem das suas contas e devem ser feitos por você. **Faça só depois de aprovar o plano**: a região do banco não pode ser alterada. Nomes de menus podem variar.
+Os itens abaixo dependem das suas contas e devem ser feitos por você. O plano e a região do banco já foram aprovados. Nomes de menus podem variar.
 
 Nunca envie senha, conta de serviço ou chave privada pelo chat ou pelo repositório.
 
@@ -26,7 +26,7 @@ O Firebase cria o cliente OAuth. O app pede apenas nome, e-mail e foto. Se a tel
 ## 3. Criar o Firestore
 
 1. **Firestore Database → Criar banco**, edição Standard.
-2. Região: `southamerica-east1` (São Paulo), se a decisão D1 for aprovada. **Irreversível.**
+2. Região: `southamerica-east1` (São Paulo). **Irreversível.**
 3. Inicie em **modo de produção**, que bloqueia tudo. Nunca use o modo de teste.
 4. As regras e índices serão entregues na F1. Até lá, mantenha tudo bloqueado.
 
@@ -38,11 +38,13 @@ O Firebase cria o cliente OAuth. O app pede apenas nome, e-mail e foto. Se a tel
 
 Os outros cuidadores entrarão por convite no app.
 
-## 5. Configurar o GitHub (na F0)
+## 5. Configurar o GitHub
+
+O passo 1 é necessário agora: sem ele o site não é publicado. As variáveis do passo 2 entram na F1.
 
 Repositório: [Matheus-Smoking/Baby-Care](https://github.com/Matheus-Smoking/Baby-Care), branch `master`.
 
-1. **Settings → Pages → Source: GitHub Actions**.
+1. **Settings → Pages → Source: GitHub Actions**. Depois, em **Actions → CI**, abra a última execução e use **Re-run failed jobs**.
 2. **Settings → Secrets and variables → Actions → Variables**, crie:
 
 | Variável | Campo do Firebase |
@@ -78,14 +80,14 @@ No [Google Cloud](https://console.cloud.google.com/apis/credentials), abra a cha
 | Node.js | 22 ou superior | 26.14.0 instalado |
 | Git | Sim | 2.55.0 instalado |
 | Java JDK | 25 ou superior, para o emulador do Firestore | **Não encontrado** |
-| Firebase CLI | Dependência do projeto na F0 | Não precisa instalar globalmente |
+| Firebase CLI | Dependência do projeto na F1 | Não precisa instalar globalmente |
 | GitHub CLI | Opcional | Não encontrado |
 
 ## 9. Conferência
 
 - [ ] Projeto Spark sem Analytics
 - [ ] Google ativado e domínio autorizado
-- [ ] Firestore na região aprovada, em modo de produção
+- [ ] Firestore em `southamerica-east1`, em modo de produção
 - [ ] Pages usando GitHub Actions
 - [ ] Quatro variáveis cadastradas
 - [ ] JDK instalado

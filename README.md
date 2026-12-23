@@ -2,7 +2,7 @@
 
 Aplicação web privada e gratuita para acompanhar sono, alimentação, fraldas, crescimento e rotina do bebê.
 
-> **Situação:** pesquisa e planejamento concluídos. A aplicação **ainda não foi implementada**. Veja o [status](docs/PROJECT_STATUS.md).
+> **Situação:** a base (F0) está pronta. Login e registros **ainda não existem**. Veja o [status](docs/PROJECT_STATUS.md).
 
 ## Documentos
 
@@ -22,9 +22,30 @@ React, TypeScript, Vite, Tailwind CSS, Firebase Authentication, Cloud Firestore,
 
 O site estático roda no GitHub Pages e conversa direto com o Firebase. O acesso é protegido por Security Rules. Cálculos ficam em funções puras, sem IA generativa. Registros funcionam offline e sincronizam depois.
 
-## Instalação, testes e deploy
+## Instalar localmente
 
-Os comandos serão criados na fase F0 e documentados aqui quando existirem. Google OAuth, banco e Pages estão em [SETUP.md](docs/SETUP.md).
+Requer Node.js 22 ou superior.
+
+```bash
+npm ci
+npm run dev
+```
+
+Abra `http://localhost:5173/Baby-Care/`.
+
+## Testes
+
+| Comando | O que faz |
+|---|---|
+| `npm run check` | Formato, lint com limites de camada, tipos e testes de unidade |
+| `npm run build` | Build de produção e limite de tamanho do JavaScript |
+| `npm run test:e2e` | Testes no navegador sobre o build, em celular e desktop |
+
+Na primeira vez, rode `npx playwright install chromium`.
+
+## Deploy
+
+Cada push na `master` roda o workflow [CI](.github/workflows/ci.yml) e, se tudo passar, publica em `https://matheus-smoking.github.io/Baby-Care/`. Pull requests só testam. O Pages precisa estar ligado: veja [SETUP.md](docs/SETUP.md#5-configurar-o-github). Google OAuth e banco também estão lá.
 
 ## Adicionar uma funcionalidade
 

@@ -180,7 +180,7 @@ A LGPD trata dado de saúde como sensível e exige que dados de crianças sigam 
 
 | Escolha | Versão | Licença | Motivo |
 |---|---|---|---|
-| React + TypeScript | 19.3 / 7.1 | MIT / Apache-2.0 | Componentes e tipagem do domínio |
+| React + TypeScript | 19.3 / 6.0 | MIT / Apache-2.0 | Componentes e tipagem do domínio |
 | Vite | 8.4 | MIT | Build estático, `base` configurável |
 | React Router | 8.5 | MIT | Rotas com hash, compatíveis com Pages |
 | Tailwind CSS | 4.3 | MIT | Tokens em CSS, sem runtime |
@@ -194,6 +194,8 @@ A LGPD trata dado de saúde como sensível e exige que dados de crianças sigam 
 | Vitest, Testing Library, fast-check | 5.1 / 16.3 / 5.0 | MIT | Unidade, componentes, propriedades |
 | Playwright + axe | 1.66 / 4.14 | Apache-2.0 / MPL-2.0 | Ponta a ponta e acessibilidade |
 | firebase-tools, rules-unit-testing | 16.0 / 6.0 | MIT / Apache-2.0 | Emuladores e testes de regras |
+
+**Ajuste da F0:** TypeScript fica em 6.0 porque o typescript-eslint 8.77 exige versão menor que 6.1. Reavaliar o 7 quando houver suporte.
 
 **Descartadas:** gerenciador de estado global (o SDK e o React bastam), react-hook-form (formulários curtos), Motion (CSS atende), Vaul (última publicação em 2024), uPlot e visx (duplicariam gráficos), i18next (só pt-BR no início).
 

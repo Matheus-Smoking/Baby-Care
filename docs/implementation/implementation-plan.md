@@ -1,6 +1,6 @@
 # Plano de implementação
 
-Estado: **aguardando aprovação**. Base: [pesquisa](../research/product-analysis.md) e [arquitetura](../architecture/architecture.md).
+Estado: **aprovado em 23/12/2026**, com D1 a D4 conforme recomendado. Progresso em [PROJECT_STATUS](../PROJECT_STATUS.md). Base: [pesquisa](../research/product-analysis.md) e [arquitetura](../architecture/architecture.md).
 
 ## 1. Prioridades
 
@@ -413,9 +413,9 @@ Siglas: **ARQ** arquiteto, **PM** produto, **UX** designer, **FE** frontend, **D
 - **Regras:** só inicia com arquivo real; prévia e detecção de repetidos. **Dados:** eventos. **Componentes:** PRIV-1.
 - **Dependências:** PRIV-1. **Agentes:** DB, QA. **Testes:** arquivo inválido, reimportação. **Aceite:** contagens conferem.
 
-## 11. Decisões para aprovação
+## 11. Decisões aprovadas
 
-| ID | Decisão | Recomendação |
+| ID | Decisão | Aprovado |
 |---|---|---|
 | D1 | Região do Firestore, **irreversível** | `southamerica-east1` (São Paulo) |
 | D2 | Restringir quem cria família | Sim, por lista de e-mails |

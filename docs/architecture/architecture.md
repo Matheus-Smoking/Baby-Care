@@ -1,6 +1,6 @@
 # Arquitetura
 
-Estado: **proposta, aguardando aprovação**. Nada foi implementado.
+Estado: **aprovada em 23/12/2026**. Implementado até a F0: `app/` e `ui/`. As demais camadas nascem com o primeiro uso.
 
 ## 1. Visão geral
 

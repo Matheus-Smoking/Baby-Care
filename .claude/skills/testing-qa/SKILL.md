@@ -27,6 +27,7 @@ description: "Estratégia, casos obrigatórios e comandos de teste do Baby Care.
 - Emulador usa projeto `demo-*`; teste nunca acessa produção.
 - Defeito corrigido ganha teste de regressão.
 
-## Comandos previstos (criados na F0)
-`npm run check` (lint, tipos, unidade), `npm run test:rules`, `npm run test:e2e`, `npm run build`.
+## Comandos
+`npm run check` (formato, lint, tipos, unidade), `npm run build`, `npm run test:e2e` (exige build antes). `npm run test:rules` entra na F1.
+Rode `check` em paralelo com `build` + `test:e2e`: não dependem um do outro.
 Informe o resultado real. Não executado não é aprovado.

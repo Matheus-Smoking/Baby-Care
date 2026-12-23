@@ -10,12 +10,12 @@ description: "Build, GitHub Actions, base path, PWA e verificação no GitHub Pa
 - Fonte do Pages: **GitHub Actions**.
 
 ## Workflow
-`checkout → setup-node → npm ci → check → test:rules → build → test:e2e → upload-pages-artifact → deploy-pages`
+`.github/workflows/ci.yml`: `check` e `build` (build + ponta a ponta) em paralelo; `deploy` depende dos dois e publica o mesmo artefato testado. `test:rules` entra na F1.
 
 - Pull request executa testes e não publica.
 - Permissões: `contents: read`; o job de deploy recebe `pages: write` e `id-token: write`.
 - Actions fixadas por SHA. Concorrência sem cancelar deploy em andamento.
-- Configuração web do Firebase em variáveis do repositório; build falha se faltar.
+- Configuração web do Firebase em variáveis do repositório; build falha se faltar (a partir da F1).
 - Regras do Firestore são publicadas à parte, com autorização, **antes** do frontend que depende delas.
 
 ## Verificar em produção
